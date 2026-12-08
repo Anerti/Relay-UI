@@ -8,6 +8,16 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Diamond Mask";
+  src: url("./assets/fonts/diamond-mask.ttf") format("truetype");
+  unicode-range: U+2022, U+25CF;
+}
+
+input[type="password"] {
+  font-family: "Diamond Mask", var(--font-serif);
+}
+
 @theme {
   --font-title: "Greek Freak", serif;
   --font-serif: "Gentium Book Plus", Georgia, serif;
@@ -36,16 +46,21 @@
   transform-origin: 50% 100%;
   transition: translate 0.3s, rotate 0.3s, filter 0.3s;
 }
-a:is(:hover, :focus-visible) .laurel {
+:is(a, button):is(:hover, :focus-visible) .laurel {
   filter: brightness(1.3);
 }
 @media (prefers-reduced-motion: no-preference) {
-  a:is(:hover, :focus-visible) .laurel {
+  :is(a, button):is(:hover, :focus-visible) .laurel {
     translate: 4px;
     rotate: 12deg;
   }
-  a:is(:hover, :focus-visible) .laurel:last-child {
+  :is(a, button):is(:hover, :focus-visible) .laurel:last-child {
     translate: -4px;
     rotate: -12deg;
   }
+}
+
+input:-webkit-autofill {
+  -webkit-text-fill-color: #f5f5f4;
+  transition: background-color 9999s;
 }
