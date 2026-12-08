@@ -11,6 +11,7 @@
     "gen:api": "npx -y openapi-typescript@7 ../../IdeaProjects/Relay/docs/api/api.yaml -o src/api/schema.d.ts"
   },
   "dependencies": {
+    "@fontsource/gentium-book-plus": "^5.3.1",
     "@tanstack/react-query": "^5.108.6",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",

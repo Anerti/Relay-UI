@@ -1,1 +1,38 @@
 @import "tailwindcss";
+@import "@fontsource/gentium-book-plus/400.css";
+@import "@fontsource/gentium-book-plus/700-italic.css";
+
+@font-face {
+  font-family: "Greek Freak";
+  src: url("./assets/fonts/greek-freak.ttf") format("truetype");
+  font-display: swap;
+}
+
+@theme {
+  --font-title: "Greek Freak", serif;
+  --font-serif: "Gentium Book Plus", Georgia, serif;
+  --color-gold: #b8902e;
+}
+
+.meander {
+  height: 20px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23b8902e' stroke-width='2'%3E%3Cpath d='M0 1H20M0 19H20M16 19V5H4V15H12V9H8'/%3E%3C/svg%3E") repeat-x;
+}
+
+.laurel {
+  transform-origin: 50% 100%;
+  transition: translate 0.3s, rotate 0.3s, filter 0.3s;
+}
+a:is(:hover, :focus-visible) .laurel {
+  filter: brightness(1.3);
+}
+@media (prefers-reduced-motion: no-preference) {
+  a:is(:hover, :focus-visible) .laurel {
+    translate: 4px;
+    rotate: 12deg;
+  }
+  a:is(:hover, :focus-visible) .laurel:last-child {
+    translate: -4px;
+    rotate: -12deg;
+  }
+}
