@@ -10,11 +10,11 @@ function ApiStatus() {
     queryFn: async () => (await api.GET('/syn', { parseAs: 'text' })).data === 'syn-ack',
     retry: false,
   })
-  const label = isPending ? 'checking relay' : up ? 'relay is online' : 'relay is offline'
+  const label = isPending ? 'checking system' : up ? 'system online' : 'system offline'
 
   return (
-    <p className="flex items-center gap-2 text-sm text-stone-400">
-      <span className={`size-1.5 rounded-full ${up ? 'bg-teal-500' : 'bg-stone-500'}`} />
+    <p className={`flex items-center gap-2 text-sm ${up ? 'text-online' : 'text-stone-400'}`}>
+      <span className={`size-1.5 rounded-full ${up ? 'bg-online' : 'bg-stone-500'}`} />
       {label}
     </p>
   )
@@ -86,20 +86,37 @@ export default function Landing() {
   const title = useScramble()
   const statueSlot = useRef<HTMLDivElement>(null)
   const textCol = useRef<HTMLDivElement>(null)
+  const borderLamp = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const el = borderLamp.current!
+    const move = (e: PointerEvent) => {
+      el.style.setProperty('--lamp-x', `${e.clientX}px`)
+      el.style.opacity = e.pointerType === 'mouse' ? '1' : '0'
+    }
+    const leave = () => (el.style.opacity = '0')
+    window.addEventListener('pointermove', move)
+    document.documentElement.addEventListener('pointerleave', leave)
+    return () => {
+      window.removeEventListener('pointermove', move)
+      document.documentElement.removeEventListener('pointerleave', leave)
+    }
+  }, [])
 
   return (
     <div className="relative isolate min-h-svh overflow-hidden bg-stone-950 font-serif text-stone-100">
       <StatueField slot={statueSlot} text={textCol} />
 
-      <header className="relative mx-auto max-w-7xl px-6 py-6 lg:px-16">
+      <header className="relative mx-auto flex max-w-7xl items-center justify-between px-6 py-6 lg:px-16">
         <span className="font-title text-2xl tracking-[0.2em]">RELAY</span>
+        <ApiStatus />
       </header>
 
       <main className="relative mx-auto grid max-w-7xl gap-8 px-6 pb-16 lg:min-h-[calc(100svh-6rem)] lg:grid-cols-[minmax(0,36rem)_1fr] lg:items-center lg:gap-12 lg:px-16 lg:pb-0">
         <div aria-hidden ref={statueSlot} className="h-[30svh] sm:h-[52svh] lg:order-last lg:h-[84svh]" />
         <div ref={textCol} className="lg:pb-24">
-          <ApiStatus />
-          <h1 className="mt-4 text-4xl leading-[1.05] sm:mt-6 sm:text-6xl">
+          <h1 className="text-4xl leading-[1.05] sm:text-6xl">
             <span className="sr-only">Secure messages and AI,</span>
             <span aria-hidden className="flex min-h-[2lh] items-end font-title sm:min-h-0">
               {title}
@@ -118,6 +135,7 @@ export default function Landing() {
       </main>
 
       <div aria-hidden className="meander absolute inset-x-0 bottom-0 opacity-50" />
+      <div aria-hidden ref={borderLamp} className="meander meander-lamp absolute inset-x-0 bottom-0" />
     </div>
   )
 }

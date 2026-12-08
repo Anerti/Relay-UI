@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react'
-import statueUrl from '../assets/atlas.webp'
+import statueUrl from '../assets/athena.webp'
 
 const CELL = 3
 const GRID = 18
@@ -95,7 +95,7 @@ export default function StatueField({ slot, text }: Record<'slot' | 'text', RefO
           if (px[i + 3] < 128) continue
           const tone = toneOf(px[i], px[i + 1], px[i + 2], BAYER[(y % 4) * 4 + (x % 4)], lo, hi)
           if (tone < 0) continue
-          const fade = (y / rows - 0.85) / 0.15
+          const fade = (y / rows - 0.96) / 0.04
           if (fade > 0 && Math.random() < fade) continue
           const d = { hx: ox + x * CELL, hy: oy + y * CELL, x: ox + x * CELL, y: oy + y * CELL, vx: 0, vy: 0, tone }
           dots.push(d)
