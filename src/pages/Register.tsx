@@ -12,9 +12,9 @@ const POSES = [oliveUrl, owlUrl]
 
 const EMPTY: RegisterForm = { firstName: '', lastName: '', username: '', email: '', password: '', confirmPassword: '' }
 
-type FieldProps = { name: keyof RegisterForm; label: string; error?: string; hinted?: boolean } & InputHTMLAttributes<HTMLInputElement>
+type FieldProps = { name: string; label: string; error?: string; hinted?: boolean } & InputHTMLAttributes<HTMLInputElement>
 
-function Field({ name, label, error, hinted, ...input }: FieldProps) {
+export function Field({ name, label, error, hinted, ...input }: FieldProps) {
   const described = [error && `${name}-error`, hinted && `${name}-hint`].filter(Boolean).join(' ')
   return (
     <div className="group">
@@ -58,7 +58,7 @@ function PasswordRules({ password }: { password: string }) {
 
 const focusOnMount = (el: HTMLElement | null) => el?.focus()
 
-function Sent({ email }: { email: string }) {
+export function Sent({ email, purpose }: { email: string; purpose: string }) {
   return (
     <section className="border-y border-gold/30 py-10">
       <h2 ref={focusOnMount} tabIndex={-1} className="text-3xl font-bold italic outline-none">
@@ -66,7 +66,7 @@ function Sent({ email }: { email: string }) {
       </h2>
       <p className="mt-4 text-lg leading-relaxed text-stone-400">
         We sent a confirmation link to <span className="text-stone-100">{email}</span>. Open it within 15 minutes and
-        confirm to activate your account.
+        confirm to {purpose}.
       </p>
       <p className="mt-6 text-sm text-stone-500">Nothing yet? Check your spam folder.</p>
     </section>
@@ -143,7 +143,7 @@ export default function Register() {
 
           {sent ? (
             <div className="mt-8">
-              <Sent email={form.email.trim().toLowerCase()} />
+              <Sent email={form.email.trim().toLowerCase()} purpose="activate your account" />
             </div>
           ) : (
             <form noValidate onSubmit={submit} className="mt-8 grid gap-x-5 gap-y-3 sm:grid-cols-2">
