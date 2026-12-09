@@ -1,6 +1,9 @@
+import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
+import { register } from '../api/auth'
 import AuthLayout from '../components/AuthLayout'
 import Field from '../components/Field'
+import FormError from '../components/FormError'
 import Laurel from '../components/Laurel'
 import Sent from '../components/Sent'
 import oliveUrl from '../assets/athena-olive.webp'
@@ -32,7 +35,7 @@ export default function Register() {
   const [form, setForm] = useState(EMPTY)
   const [touched, setTouched] = useState<Partial<Record<keyof RegisterForm, boolean>>>({})
   const [tried, setTried] = useState(false)
-  const [sent, setSent] = useState(false)
+  const signUp = useMutation({ mutationFn: () => register(form) })
 
   const errors = validate(form)
   const shown = (k: keyof RegisterForm) => (tried || touched[k] ? errors[k] : undefined)
@@ -44,6 +47,7 @@ export default function Register() {
       const value = e.target.value
       setForm((f) => ({ ...f, [name]: value }))
       setTouched((t) => ({ ...t, [name]: true }))
+      if (signUp.isError) signUp.reset()
     },
     onBlur: () => setTouched((t) => ({ ...t, [name]: true })),
   })
@@ -53,7 +57,7 @@ export default function Register() {
     setTried(true)
     const first = Object.keys(errors)[0]
     if (first) return document.getElementById(first)?.focus()
-    setSent(true)
+    signUp.mutate()
   }
 
   return (
@@ -66,7 +70,7 @@ export default function Register() {
         One account for your direct messages and AI conversations. We confirm it by email before your first sign-in.
       </p>
 
-      {sent ? (
+      {signUp.isSuccess ? (
         <div className="mt-8">
           <Sent email={form.email.trim().toLowerCase()} purpose="activate your account" />
         </div>
@@ -80,12 +84,15 @@ export default function Register() {
           <Field label="Confirm password" type="password" autoComplete="new-password" {...bind('confirmPassword')} />
           <PasswordRules password={form.password} />
 
+          <FormError message={signUp.error?.message} className="sm:col-span-2" />
+
           <button
             type="submit"
-            className="mt-2 inline-flex cursor-pointer items-center gap-3 justify-self-center py-2 text-xl font-bold italic transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-500 sm:col-span-2"
+            disabled={signUp.isPending}
+            className="inline-flex cursor-pointer items-center gap-3 justify-self-center py-2 text-xl font-bold italic transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-500 disabled:cursor-wait disabled:opacity-60 sm:col-span-2"
           >
             <Laurel />
-            Create account
+            {signUp.isPending ? 'Creating account…' : 'Create account'}
             <Laurel className="-scale-x-100" />
           </button>
         </form>

@@ -3,10 +3,12 @@ import { useState, type FormEvent } from 'react'
 import { signIn } from '../api/auth'
 import AuthLayout from '../components/AuthLayout'
 import Field from '../components/Field'
+import FormError from '../components/FormError'
 import Laurel from '../components/Laurel'
 import Sent from '../components/Sent'
 import oliveUrl from '../assets/athena-olive.webp'
 import owlUrl from '../assets/athena-owl.webp'
+import { clearOnEdit } from './clearOnEdit'
 
 const POSES = [owlUrl, oliveUrl]
 
@@ -22,6 +24,7 @@ export default function Login() {
   }
 
   const login = useMutation({ mutationFn: () => signIn(identifier, password) })
+  const edit = clearOnEdit(login)
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -55,7 +58,7 @@ export default function Login() {
             autoCapitalize="none"
             value={identifier}
             error={tried ? errors.identifier : undefined}
-            onChange={(e) => setIdentifier(e.target.value)}
+            onChange={edit(setIdentifier)}
           />
           <Field
             name="password"
@@ -64,12 +67,10 @@ export default function Login() {
             autoComplete="current-password"
             value={password}
             error={tried ? errors.password : undefined}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={edit(setPassword)}
           />
 
-          <p role="alert" className="min-h-6 text-center text-red-300">
-            {login.error?.message}
-          </p>
+          <FormError message={login.error?.message} />
 
           <button
             type="submit"

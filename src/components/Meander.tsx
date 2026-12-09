@@ -1,23 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
+import useMeanderLamp from './useMeanderLamp'
 
 export default function Meander() {
   const lamp = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const el = lamp.current!
-    const move = (e: PointerEvent) => {
-      el.style.setProperty('--lamp-x', `${e.clientX}px`)
-      el.style.opacity = e.pointerType === 'mouse' ? '1' : '0'
-    }
-    const leave = () => (el.style.opacity = '0')
-    window.addEventListener('pointermove', move)
-    document.documentElement.addEventListener('pointerleave', leave)
-    return () => {
-      window.removeEventListener('pointermove', move)
-      document.documentElement.removeEventListener('pointerleave', leave)
-    }
-  }, [])
+  useMeanderLamp(lamp)
 
   return (
     <>

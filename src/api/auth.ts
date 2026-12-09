@@ -1,11 +1,57 @@
-import { api } from './client'
+import { api, token } from './client'
+import type { components } from './schema'
+
+const unreachable = () => {
+  throw new Error('Cannot reach the server. Try again.')
+}
+
+export const FLOWS = ['register', 'login', 'unlock-account', 'change-email'] as const
+export type Flow = (typeof FLOWS)[number]
+export const isFlow = (value?: string): value is Flow => FLOWS.includes(value as Flow)
 
 export async function signIn(identifier: string, password: string) {
   const id = identifier.trim()
   const body = id.includes('@') ? { email: id.toLowerCase(), password } : { username: id, password }
-  const { error, response } = await api.POST('/auth/login', { body }).catch(() => {
-    throw new Error('Cannot reach the server. Try again.')
-  })
-  if (response.status === 401) throw new Error('Wrong username, email or password.')
-  if (!response.ok) throw new Error(error?.message || 'Sign-in failed. Try again.')
+  const { error, response } = await api.POST('/auth/login', { body }).catch(unreachable)
+  if (response.ok) return
+  const fallback = response.status === 401 ? 'Wrong username, email or password.' : 'Sign-in failed. Try again.'
+  throw new Error(error?.message || fallback)
+}
+
+export async function register(form: components['schemas']['RegisterInput']) {
+  const body = {
+    ...form,
+    firstName: form.firstName.trim(),
+    lastName: form.lastName.trim(),
+    username: form.username.trim(),
+    email: form.email.trim().toLowerCase(),
+  }
+  const { error, response } = await api.POST('/auth/register', { body }).catch(unreachable)
+  if (!response.ok) throw new Error(error?.message || 'Registration failed. Try again.')
+}
+
+function postConfirmation(flow: Flow, code: string) {
+  const params = { params: { path: { token: code } } }
+  switch (flow) {
+    case 'register':
+      return api.POST('/auth/mfa/confirm/register/{token}', params)
+    case 'login':
+      return api.POST('/auth/mfa/confirm/login/{token}', params)
+    case 'unlock-account':
+      return api.POST('/auth/mfa/confirm/unlock/{token}', params)
+    case 'change-email':
+      return api.POST('/auth/mfa/confirm/change-email/{token}', params)
+  }
+}
+
+export async function confirm(flow: Flow, code: string) {
+  const { data, error, response } = await postConfirmation(flow, code).catch(unreachable)
+  if (response.status === 401) throw new Error('This link is invalid or has expired.')
+  if (!response.ok) throw new Error(error?.message || 'Confirmation failed. Try again.')
+  if (data && 'token' in data) {
+    token.set(data.token)
+    return true
+  }
+  if (flow === 'register' || flow === 'login') throw new Error('Confirmation failed. Try again.')
+  return false
 }

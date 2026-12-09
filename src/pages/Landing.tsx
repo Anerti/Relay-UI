@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import ApiStatus from '../components/ApiStatus'
+import GreekBorder from '../components/GreekBorder'
 import Laurel from '../components/Laurel'
 import Meander from '../components/Meander'
 import StatueField from '../components/StatueField'
@@ -71,7 +72,9 @@ export default function Landing() {
     <div className="relative isolate min-h-svh overflow-hidden bg-stone-950 font-serif text-stone-100">
       <StatueField slot={statueSlot} poses={POSES} pose={pose} />
 
-      <header className="relative mx-auto flex max-w-7xl items-center justify-between px-6 py-6 lg:px-16">
+      <GreekBorder />
+
+      <header className="relative mx-auto flex max-w-7xl items-center justify-between px-6 pt-10 pb-6 lg:px-16">
         <span className="font-title text-2xl tracking-[0.2em]">RELAY</span>
         <ApiStatus />
       </header>

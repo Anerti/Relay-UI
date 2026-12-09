@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router'
 import statueUrl from '../assets/athena.webp'
 import { ago, initials, plural, type S } from '../pages/dashboardData'
 import ApiStatus from './ApiStatus'
+import GreekBorder from './GreekBorder'
 import Meander from './Meander'
 import StatueField from './StatueField'
 
@@ -72,7 +73,8 @@ export default function DashShell({ children, statueSlot, statueKey, alerts = 0 
   return (
     <div className="relative isolate flex h-svh flex-col overflow-hidden bg-stone-950 font-serif text-stone-100">
       <StatueField key={statueKey} slot={statueSlot} poses={POSES} />
-      <header className="relative flex w-full items-center justify-between gap-4 px-6 py-4 lg:px-16">
+      <GreekBorder />
+      <header className="relative flex w-full items-center justify-between gap-4 px-6 pt-10 pb-4 lg:px-16">
         <Link to="/" className={`font-title text-2xl tracking-[0.2em] transition-colors hover:text-gold ${focusRing}`}>
           RELAY
         </Link>
