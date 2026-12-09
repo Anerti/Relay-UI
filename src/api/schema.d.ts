@@ -292,6 +292,31 @@ export interface paths {
         patch: operations["updateUser"];
         trace?: never;
     };
+    "/users/{callerId}/messages/users/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID of the account whose messages are listed */
+                callerId: string;
+                /** @description ID of the other user */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the messages an account exchanged with a user
+         * @description Returns one page of the messages exchanged between the account of `callerId` and the user of `userId`, sorted by creation date (ties broken by message ID). Deleted messages are not returned. A superuser may list the messages of a guest account or their own; a guest may list only their own. The pagination parameters are validated first, then the caller and the account of `callerId` are looked up (404 before the access check). An unknown other user, or one the account has never exchanged messages with, gives a page with `data: null`. Passing the account's own ID as `userId` lists the messages it sent to itself. Messages whose sender or receiver account has been deleted are not returned. A token carrying no role, or an unknown one, is 403. Listing records the caller's host and an INFO "[MESSAGE]: Conversation read with {userId}" event. A locked caller account or a host banned for the caller's account gets 403 and records a MEDIUM "[MESSAGE]: View failed due to locked account" or "[MESSAGE]: View failed due to banned host" event; inactive accounts can still list. Returns 404 when the account of `callerId`, or the caller's own account, no longer exists. This endpoint requires authentication.
+         */
+        get: operations["listMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/users/{userId}": {
         parameters: {
             query?: never;
@@ -299,11 +324,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List messages exchanged with a user
-         * @description Returns one page of the messages exchanged between the caller and the given user, sorted by creation date (ties broken by message ID). Deleted messages are not returned. An unknown user, or a user the caller has never exchanged messages with, gives a page with `data: null`. Passing the caller's own ID lists the messages they sent to themselves. Messages whose sender or receiver account has been deleted are not returned. Any role, or none, may list its own conversations. Listing records the caller's host and an INFO "[MESSAGE]: Conversation read with {userId}" event. A locked account or a host banned for the caller's account gets 403 and records a MEDIUM "[MESSAGE]: View failed due to locked account" or "[MESSAGE]: View failed due to banned host" event; inactive accounts can still list. Returns 404 when the caller's own account no longer exists. This endpoint requires authentication.
-         */
-        get: operations["listMessages"];
+        get?: never;
         put?: never;
         /**
          * Send a message to a user
@@ -360,6 +381,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/{userId}/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the caller's AI conversations
+         * @description Returns one page of the conversations the caller owns, sorted by creation date (ties broken by conversation ID), newest first by default, optionally only those whose title contains `search`. A superuser may list the conversations of a guest account or their own; a guest may list only their own. The search and the pagination parameters are validated first, then the caller and the user are looked up (404 before the access check). A page holds the conversations themselves (id, title and timestamps), not their messages, which GET /users/{userId}/conversations/{conversationId} returns. A token carrying no role, or an unknown one, is 403. Listing records the caller's host and an INFO "[CONVERSATION]: Conversations read" event. Returns 404 when the caller's own account no longer exists. A locked caller account, an unverified account, or a caller IP banned for this account is 403 and records the host plus a MEDIUM "[CONVERSATION]: Operation failed due to locked account", "[CONVERSATION]: Operation failed due to unverified account" or "[CONVERSATION]: Operation failed due to banned host" event; inactive accounts can still list. This endpoint requires authentication.
+         */
+        get: operations["listConversations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/conversations": {
         parameters: {
             query?: never;
@@ -367,17 +410,36 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List the caller's AI conversations
-         * @description Returns one page of the conversations the caller owns, sorted by creation date (ties broken by conversation ID), newest first by default. Conversations owned by another user are never returned, and a page holds the conversations themselves (id, title and timestamps), not their messages, which GET /conversations/{conversationId} returns. Any role, or none, may list its own conversations. Listing records the caller's host and an INFO "[CONVERSATION]: Conversations read" event. Returns 404 when the caller's own account no longer exists. A locked caller account, an unverified account, or a caller IP banned for this account is 403 and records the host plus a MEDIUM "[CONVERSATION]: Operation failed due to locked account", "[CONVERSATION]: Operation failed due to unverified account" or "[CONVERSATION]: Operation failed due to banned host" event; inactive accounts can still list. This endpoint requires authentication.
-         */
-        get: operations["listConversations"];
+        get?: never;
         put?: never;
         /**
          * Start an AI conversation
-         * @description Starts a conversation owned by the caller with its first conversation message (issuer human). An LLM generates the AI's reply (issuer agent) and the conversation's title from that message; the title is cut to 100 characters. The conversation and both conversation messages are saved, and only the AI's reply is returned; its conversationId identifies the new conversation. The title is generated first by a cheap call that sends no tools, so a failure there costs no agent round trip, and the reply is generated second. The content is stored as sent (not trimmed), its length is counted in Unicode characters, and content holding a NUL character or an unpaired surrogate is rejected with 422 before any LLM call. While answering, the AI can call the tools of POST /mcp as the caller, with the caller's permissions: read the caller's profile, messages, hosts and event logs, and send or delete messages, change the profile, and ban or authorize hosts. A tool exists only for an operation this API already implements, so the AI cannot reach the endpoints that are still specified but unbuilt. Each call is recorded like the matching request, and the AI stops after 10 tool calls. If the LLM fails, or hits that limit, nothing is saved in the conversation, so the request can be retried as is, but the effects of the tool calls already made are kept. The body is validated before the caller is looked up, and starting a conversation records the caller's host and an INFO "[CONVERSATION]: Conversation {conversationId} started" event. Returns 404 when the caller's own account no longer exists. A locked caller account, an unverified account, or a caller IP banned for this account is 403 and records the host plus a MEDIUM "[CONVERSATION]: Operation failed due to locked account", "[CONVERSATION]: Operation failed due to unverified account" or "[CONVERSATION]: Operation failed due to banned host" event; inactive accounts can still start conversations. This endpoint requires authentication.
+         * @description Starts a conversation owned by the caller with its first conversation message (issuer human). An LLM generates the AI's reply (issuer agent) and the conversation's title from that message; the title is cut to 100 characters. The conversation and both conversation messages are saved, and only the AI's reply is returned; its conversationId identifies the new conversation. The title is generated first by a cheap call that sends no tools, so a failure there costs no agent round trip, and the reply is generated second. The content is stored as sent (not trimmed), its length is counted in Unicode characters, and content holding a NUL character or an unpaired surrogate is rejected with 422 before any LLM call. While answering, the AI can call the tools of POST /mcp as the caller, with the caller's permissions: read the caller's profile, messages, hosts, event logs and conversations, send or delete messages, change the profile, ban or authorize hosts, and delete conversations. A tool exists only for an operation this API already implements, so the AI cannot reach the endpoints that are still specified but unbuilt. Each call is recorded like the matching request, and the AI stops after 10 tool calls. If the LLM fails, or hits that limit, nothing is saved in the conversation, so the request can be retried as is, but the effects of the tool calls already made are kept. The body is validated before the caller is looked up, and starting a conversation records the caller's host and an INFO "[CONVERSATION]: Conversation {conversationId} started" event. Returns 404 when the caller's own account no longer exists. A locked caller account, an unverified account, or a caller IP banned for this account is 403 and records the host plus a MEDIUM "[CONVERSATION]: Operation failed due to locked account", "[CONVERSATION]: Operation failed due to unverified account" or "[CONVERSATION]: Operation failed due to banned host" event; inactive accounts can still start conversations. This endpoint requires authentication.
          */
         post: operations["createConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{userId}/conversations/{conversationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the messages of a conversation
+         * @description Returns one page of the non-deleted conversation messages (human prompts and AI replies) of a conversation the caller owns, sorted by creation date (ties broken by conversation message ID), oldest first by default. A superuser may read a conversation of a guest account or their own; a guest may read only their own. The pagination parameters are validated first, then the caller and the user are looked up (404 before the access check), then the conversation, which is 404 when it belongs to another account than the path's, like a conversation that does not exist. A token carrying no role, or an unknown one, is 403. Reading records the caller's host and an INFO "[CONVERSATION]: Conversation {conversationId} read" event. Returns 404 when the caller's own account no longer exists. A locked caller account, an unverified account, or a caller IP banned for this account is 403 and records the host plus a MEDIUM "[CONVERSATION]: Operation failed due to locked account", "[CONVERSATION]: Operation failed due to unverified account" or "[CONVERSATION]: Operation failed due to banned host" event; inactive accounts can still read. This endpoint requires authentication.
+         */
+        get: operations["listConversationMessages"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -393,11 +455,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /**
-         * List all messages of a conversation
-         * @description Returns the non-deleted conversation messages (human prompts and AI replies) of a conversation the caller owns in chronological order (oldest first). Returns 404 when the conversation does not exist or belongs to another user. This endpoint requires authentication.
-         */
-        get: operations["listConversationMessages"];
+        get?: never;
         put?: never;
         /**
          * Continue an AI conversation
@@ -406,7 +464,7 @@ export interface paths {
         post: operations["continueConversation"];
         /**
          * Delete a conversation
-         * @description Permanently deletes a conversation the caller owns together with all its messages. Returns 404 when the conversation does not exist or belongs to another user. This endpoint requires authentication.
+         * @description Permanently deletes a conversation the caller owns together with all its conversation messages, deleted ones included. Only the owner may delete it, whatever the role: a conversation of another account, a superuser's guest included, is 404 like one that does not exist, so deleting an already deleted conversation is 404 too. Any role, or none, may delete its own conversations. Deleting records the caller's host and an INFO "[CONVERSATION]: Conversation {conversationId} deleted" event. Returns 404 when the caller's own account no longer exists. A locked caller account, an unverified account, or a caller IP banned for this account is 403 and records the host plus a MEDIUM "[CONVERSATION]: Operation failed due to locked account", "[CONVERSATION]: Operation failed due to unverified account" or "[CONVERSATION]: Operation failed due to banned host" event whatever the conversationId, and the conversation is kept; inactive accounts can still delete. 404s record nothing. The AI agent and MCP clients can call it as the deleteConversation tool. This endpoint requires authentication.
          */
         delete: operations["deleteConversation"];
         options?: never;
@@ -548,7 +606,7 @@ export interface paths {
         put?: never;
         /**
          * Model Context Protocol server for AI clients
-         * @description Stateless Streamable HTTP MCP server (no session) for AI clients such as Claude, Cursor or Hermes. The body is one JSON-RPC 2.0 message (initialize, tools/list, tools/call, ping, ...), and the Accept header must list both application/json and text/event-stream. The tools are named after the operationIds of the implemented operations, except createConversation, deleteUser and the Auth and MFA operations: listUsers, getUser, updateUser, listHosts, updateHostStatus, listEventLogs, getEventLog, listMessages, sendMessage, deleteMessage and listConversations. Each tool runs its operation as the caller, with the same validation, access rules and event logs, recorded on the MCP client's host and user agent. userId is optional on the account tools and means the caller when absent or blank; page defaults to 1, size to 20 and may not exceed 100. A malformed id argument answers Invalid parameter: <name>, and a missing required argument is rejected by the tool's input schema. A failed tool call is a 200 JSON-RPC result with isError true and the operation's error message as its text, while an unknown tool name or method answers a 200 JSON-RPC error object instead. Tool results are JSON text whose enum values are upper case. The AI agent of POST /conversations and POST /conversations/{conversationId} uses the same tools. GET /mcp is 405 because the server opens no event stream. This endpoint requires authentication.
+         * @description Stateless Streamable HTTP MCP server (no session) for AI clients such as Claude, Cursor or Hermes. The body is one JSON-RPC 2.0 message (initialize, tools/list, tools/call, ping, ...), and the Accept header must list both application/json and text/event-stream. The tools are named after the operationIds of the implemented operations, except createConversation, deleteUser and the Auth and MFA operations: listUsers, getUser, updateUser, listHosts, updateHostStatus, listEventLogs, getEventLog, listMessages, sendMessage, deleteMessage, listConversations, listConversationMessages and deleteConversation. Each tool runs its operation as the caller, with the same validation, access rules and event logs, recorded on the MCP client's host and user agent. userId is optional on the account tools and means the caller when absent or blank; page defaults to 1, size to 20 and may not exceed 100. A malformed id argument answers Invalid parameter: <name>, and a missing required argument is rejected by the tool's input schema. A failed tool call is a 200 JSON-RPC result with isError true and the operation's error message as its text, while an unknown tool name or method answers a 200 JSON-RPC error object instead. Tool results are JSON text whose enum values are upper case. The AI agent of POST /conversations and POST /conversations/{conversationId} uses the same tools. GET /mcp is 405 because the server opens no event stream. This endpoint requires authentication.
          */
         post: operations["mcp"];
         delete?: never;
@@ -1075,7 +1133,7 @@ export interface components {
                  * @example {
                  *       "status": 401,
                  *       "error": "UNAUTHORIZED",
-                 *       "message": "Missing or invalid authentication token",
+                 *       "message": "Authentication required.",
                  *       "timestamp": "2026-07-20T15:00:00Z"
                  *     }
                  */
@@ -1806,7 +1864,7 @@ export interface operations {
                 headers: {
                     /** @description Keeps the token-bearing page out of caches */
                     "Cache-Control"?: string;
-                    /** @description Keeps the token out of the Referer header */
+                    /** @description Keeps the token out of the Referer header sent to other origins, while the confirmation form still sends its real Origin */
                     "Referrer-Policy"?: string;
                     [name: string]: unknown;
                 };
@@ -2557,6 +2615,8 @@ export interface operations {
             };
             header?: never;
             path: {
+                /** @description ID of the account whose messages are listed */
+                callerId: string;
                 /** @description ID of the other user */
                 userId: string;
             };
@@ -2577,7 +2637,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description userId is not a valid UUID, invalid pagination parameters (`page` below 1, `size` outside 1 to 100, or a page starting past item 2147483647), or `page` / `size` is not an integer; nothing is recorded */
+            /** @description callerId or userId is not a valid UUID, invalid pagination parameters (`page` below 1, `size` outside 1 to 100, or a page starting past item 2147483647), or `page` / `size` is not an integer; nothing is recorded */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2603,7 +2663,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description The token is bound to a different IP than the request's, the caller's account is locked, or the caller's IP is banned for this account */
+            /** @description A guest targeted another account, a superuser targeted another superuser, the token carries no role or an unknown one, the token is bound to a different IP than the request's, the caller's account is locked, or the caller's IP is banned for this account */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2612,7 +2672,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description The caller's own account no longer exists */
+            /** @description The account of `callerId` does not exist, or the caller's own account no longer exists; nothing is recorded */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2896,7 +2956,7 @@ export interface operations {
                      * @example {
                      *       "status": 401,
                      *       "error": "UNAUTHORIZED",
-                     *       "message": "Missing or invalid authentication token",
+                     *       "message": "Authentication required.",
                      *       "timestamp": "2026-07-20T15:00:00Z"
                      *     }
                      */
@@ -2975,7 +3035,7 @@ export interface operations {
                      * @example {
                      *       "status": 401,
                      *       "error": "UNAUTHORIZED",
-                     *       "message": "Missing or invalid authentication token",
+                     *       "message": "Authentication required.",
                      *       "timestamp": "2026-07-20T15:00:00Z"
                      *     }
                      */
@@ -3022,6 +3082,8 @@ export interface operations {
     listConversations: {
         parameters: {
             query?: {
+                /** @description Optional filter by conversation title (partial, case-insensitive match; `_` and `.` match literally). Only letters, digits, dot, @, underscore, hyphen, space, and éèê are accepted. A conversation without a title never matches a search. */
+                search?: string;
                 /** @description Sort order by conversation creation date. `desc` (default) lists the newest conversations first; `asc` lists the oldest first. Any value other than `asc` is treated as `desc`. */
                 order?: "asc" | "desc";
                 /** @description Page number (1-indexed) */
@@ -3030,7 +3092,9 @@ export interface operations {
                 size?: number;
             };
             header?: never;
-            path?: never;
+            path: {
+                userId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -3048,7 +3112,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Invalid pagination parameters (`page` below 1, `size` outside 1 to 100, or a page starting past item 2147483647), or `page` / `size` is not an integer; nothing is recorded */
+            /** @description Invalid pagination parameters (`page` below 1, `size` outside 1 to 100, or a page starting past item 2147483647), `page` / `size` is not an integer, or `userId` is not a UUID; nothing is recorded */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3074,7 +3138,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description The token is bound to a different IP than the request's, the caller's account is locked or unverified, or the caller's IP is banned for this account */
+            /** @description A guest targeted another account, a superuser targeted another superuser, the token carries no role or an unknown one, the token is bound to a different IP than the request's, the caller's account is locked or unverified, or the caller's IP is banned for this account */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3083,7 +3147,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description The caller's own account no longer exists */
+            /** @description The user does not exist, or the caller's own account no longer exists; nothing is recorded */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3114,6 +3178,15 @@ export interface operations {
                      *       "timestamp": "2026-07-20T15:00:00Z"
                      *     }
                      */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid search parameter, checked before the pagination parameters; nothing is recorded */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
@@ -3277,16 +3350,24 @@ export interface operations {
     };
     listConversationMessages: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Sort order by conversation message creation date. `asc` (default) lists the oldest message first; `desc` lists the newest first. Any value other than `desc` is treated as `asc`. */
+                order?: "asc" | "desc";
+                /** @description Page number (1-indexed) */
+                page?: number;
+                /** @description Page size */
+                size?: number;
+            };
             header?: never;
             path: {
+                userId: string;
                 conversationId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Conversation messages, oldest first */
+            /** @description Paginated conversation messages, oldest first */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3311,16 +3392,82 @@ export interface operations {
                      *           "createdAt": "2026-07-20T15:00:03Z",
                      *           "updatedAt": null
                      *         }
-                     *       ]
+                     *       ],
+                     *       "meta": {
+                     *         "page": 1,
+                     *         "size": 20,
+                     *         "total": 2
+                     *       }
                      *     }
                      */
                     "application/json": {
-                        data: components["schemas"]["ConversationMessage"][];
+                        /** @description The page's conversation messages, or `null` when the page is empty */
+                        data?: components["schemas"]["ConversationMessage"][] | null;
+                        meta?: components["schemas"]["Meta"];
                     };
                 };
             };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["ConversationNotFound"];
+            /** @description Invalid pagination parameters (`page` below 1, `size` outside 1 to 100, or a page starting past item 2147483647), `page` / `size` is not an integer, or `userId` / `conversationId` is not a UUID; nothing is recorded */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing or invalid authentication token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 401,
+                     *       "error": "UNAUTHORIZED",
+                     *       "message": "Authentication required.",
+                     *       "timestamp": "2026-07-20T15:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description A guest targeted another account, a superuser targeted another superuser, the token carries no role or an unknown one, the token is bound to a different IP than the request's, the caller's account is locked or unverified, or the caller's IP is banned for this account */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The conversation does not exist or belongs to another account, the user does not exist, or the caller's own account no longer exists; nothing is recorded */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Accept header excludes application/json; nothing is recorded */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 406,
+                     *       "error": "NOT ACCEPTABLE",
+                     *       "message": "Not acceptable.",
+                     *       "timestamp": "2026-07-20T15:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -3408,8 +3555,58 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["ConversationNotFound"];
+            /** @description conversationId is not a valid UUID; nothing is recorded */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "error": "BAD REQUEST",
+                     *       "message": "Invalid parameter: conversationId",
+                     *       "timestamp": "2026-07-20T15:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Missing or invalid authentication token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 401,
+                     *       "error": "UNAUTHORIZED",
+                     *       "message": "Authentication required.",
+                     *       "timestamp": "2026-07-20T15:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The token is bound to a different IP than the request's, the caller's account is locked or unverified, or the caller's IP is banned for this account */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The conversation does not exist, was already deleted or belongs to another account, or the caller's own account no longer exists; nothing is recorded */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             429: components["responses"]["TooManyRequests"];
         };
     };
