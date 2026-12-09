@@ -1,9 +1,13 @@
-import { api } from './client'
+import { api, token } from './client'
 import type { components } from './schema'
 
 const unreachable = () => {
   throw new Error('Cannot reach the server. Try again.')
 }
+
+export const FLOWS = ['register', 'login', 'unlock-account', 'change-email'] as const
+export type Flow = (typeof FLOWS)[number]
+export const isFlow = (value?: string): value is Flow => FLOWS.includes(value as Flow)
 
 export async function signIn(identifier: string, password: string) {
   const id = identifier.trim()
@@ -23,4 +27,30 @@ export async function register(form: components['schemas']['RegisterInput']) {
   }
   const { error, response } = await api.POST('/auth/register', { body }).catch(unreachable)
   if (!response.ok) throw new Error(error?.message || 'Registration failed. Try again.')
+}
+
+function postConfirmation(flow: Flow, code: string) {
+  const params = { params: { path: { token: code } } }
+  switch (flow) {
+    case 'register':
+      return api.POST('/auth/mfa/confirm/register/{token}', params)
+    case 'login':
+      return api.POST('/auth/mfa/confirm/login/{token}', params)
+    case 'unlock-account':
+      return api.POST('/auth/mfa/confirm/unlock/{token}', params)
+    case 'change-email':
+      return api.POST('/auth/mfa/confirm/change-email/{token}', params)
+  }
+}
+
+export async function confirm(flow: Flow, code: string) {
+  const { data, error, response } = await postConfirmation(flow, code).catch(unreachable)
+  if (response.status === 401) throw new Error('This link is invalid or has expired.')
+  if (!response.ok) throw new Error(error?.message || 'Confirmation failed. Try again.')
+  if (data && 'token' in data) {
+    token.set(data.token)
+    return true
+  }
+  if (flow === 'register' || flow === 'login') throw new Error('Confirmation failed. Try again.')
+  return false
 }
