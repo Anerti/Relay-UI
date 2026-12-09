@@ -64,7 +64,7 @@ export default function StatueField({
     let edge: Dot[] = []
     let motes: Mote[] = []
     let moteCap = 0
-    let statueBox = { x0: 0, y0: 0, x1: 0, y1: 0, cx: 0, cy: 0, reach: 1 }
+    let statueBox = { x0: 0, y0: 0, x1: 0, y1: 0 }
     let sparks: Spark[] = []
     let mouse = false
     let w = 0
@@ -81,7 +81,7 @@ export default function StatueField({
     let ready = false
 
     function load() {
-      if (imgs.length || !slot?.current!.offsetHeight) return false
+      if (imgs.length || !slot?.current?.offsetHeight) return false
       imgs = poses.map((src) => Object.assign(new Image(), { src }))
       Promise.all(imgs.map((im) => im.decode())).then(
         () => {
@@ -111,8 +111,8 @@ export default function StatueField({
       dots = []
       edge = []
       grid = null
-      statueBox = { x0: 0, y0: 0, x1: 0, y1: 0, cx: 0, cy: 0, reach: Infinity }
-      if (slot && ready) placeStatue(slot.current!)
+      statueBox = { x0: 0, y0: 0, x1: 0, y1: 0 }
+      if (slot?.current && ready) placeStatue(slot.current)
       moteCap = Math.round(((w / GRID) * (h / GRID)) * 0.06)
       motes = []
       while (motes.length < moteCap) spawnMote(true)
@@ -139,8 +139,7 @@ export default function StatueField({
       })
       buildDots()
 
-      const reach = Math.max(w, h) * 0.6
-      statueBox = { x0: ox - GRID, y0: oy - GRID, x1: ox + cols * CELL, y1: oy + rows * CELL, cx, cy, reach }
+      statueBox = { x0: ox - GRID, y0: oy - GRID, x1: ox + cols * CELL, y1: oy + rows * CELL }
     }
 
     function cellsOf(img: HTMLImageElement, cols: number, rows: number) {
@@ -228,8 +227,6 @@ export default function StatueField({
         const x = Math.random() * w
         const y = Math.random() * h
         if ([b, ...calm].some((r) => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1)) continue
-        const near = 1 - Math.min(1, Math.hypot(x - b.cx, y - b.cy) / b.reach)
-        if (Math.random() > near * near) continue
         const life = 300 + Math.random() * 400
         motes.push({
           x,
@@ -374,7 +371,7 @@ export default function StatueField({
 
     morphTo.current = (p) => morph(p)
     resize.observe(canvas)
-    if (slot) resize.observe(slot.current!)
+    if (slot?.current) resize.observe(slot.current)
     window.addEventListener('pointermove', onPointer)
     document.documentElement.addEventListener('pointerleave', onLeave)
 
