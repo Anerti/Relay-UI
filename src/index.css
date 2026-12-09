@@ -38,6 +38,10 @@ input[type="password"] {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23b8902e' stroke-width='2'%3E%3Cpath d='M0 1H20M0 19H20M16 19V5H4V15H12V9H8'/%3E%3C/svg%3E") repeat-x;
 }
 
+.meander-top {
+  transform: scaleY(-1);
+}
+
 .meander-lamp {
   filter: brightness(1.5) drop-shadow(0 0 3px #b8902e);
   mask-image: linear-gradient(
