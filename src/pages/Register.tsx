@@ -46,6 +46,7 @@ export default function Register() {
       const value = e.target.value
       setForm((f) => ({ ...f, [name]: value }))
       setTouched((t) => ({ ...t, [name]: true }))
+      if (signUp.isError) signUp.reset()
     },
     onBlur: () => setTouched((t) => ({ ...t, [name]: true })),
   })
@@ -82,9 +83,13 @@ export default function Register() {
           <Field label="Confirm password" type="password" autoComplete="new-password" {...bind('confirmPassword')} />
           <PasswordRules password={form.password} />
 
-          <p role="alert" className="min-h-6 text-center text-red-300 sm:col-span-2">
-            {signUp.error?.message}
-          </p>
+          <div role="alert" className="min-h-6 sm:col-span-2">
+            {signUp.error && (
+              <p className="mt-1 mb-2 border-y border-red-400/35 bg-linear-to-b from-red-400/5 to-transparent to-70% py-5 text-center text-xl font-bold italic text-red-300 motion-safe:animate-enter">
+                {signUp.error.message}
+              </p>
+            )}
+          </div>
 
           <button
             type="submit"
