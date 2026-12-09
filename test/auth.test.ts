@@ -29,16 +29,30 @@ describe('signIn', () => {
     fetchMock.mockImplementation(async () => json(202, { message: 'sent' }))
     await signIn(' JDoe@Example.com ', 'pw')
     await signIn(' JDoe ', 'pw')
-    const bodies = await Promise.all(fetchMock.mock.calls.map(([req]) => req.json()))
+    const [req] = fetchMock.mock.calls[0]
+    expect(req.method).toBe('POST')
+    expect(req.url).toBe('http://api.test/auth/login')
+    const bodies = await Promise.all(fetchMock.mock.calls.map(([call]) => call.json()))
     expect(bodies).toEqual([
       { email: 'jdoe@example.com', password: 'pw' },
       { username: 'JDoe', password: 'pw' },
     ])
   })
 
-  it('maps 401 to a credentials message', async () => {
-    fetchMock.mockResolvedValue(json(401, { message: 'Bad credentials' }))
+  it('shows the server message for wrong credentials', async () => {
+    fetchMock.mockResolvedValue(json(401, { message: 'Invalid username/email or password.' }))
+    await expect(signIn('jdoe', 'pw')).rejects.toThrow('Invalid username/email or password.')
+  })
+
+  it('falls back to a credentials message on a 401 with an empty body', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 401, headers: { 'Content-Length': '0' } }))
     await expect(signIn('jdoe', 'pw')).rejects.toThrow('Wrong username, email or password.')
+  })
+
+  it('leaves no token after the credentials step', async () => {
+    fetchMock.mockResolvedValue(json(202, { message: 'A verification link has been sent to your email', token: 'jwt' }))
+    await signIn('jdoe', 'pw')
+    expect(stored.size).toBe(0)
   })
 
   it('shows the server message for other errors', async () => {

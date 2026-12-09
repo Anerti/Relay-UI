@@ -13,8 +13,9 @@ export async function signIn(identifier: string, password: string) {
   const id = identifier.trim()
   const body = id.includes('@') ? { email: id.toLowerCase(), password } : { username: id, password }
   const { error, response } = await api.POST('/auth/login', { body }).catch(unreachable)
-  if (response.status === 401) throw new Error('Wrong username, email or password.')
-  if (!response.ok) throw new Error(error?.message || 'Sign-in failed. Try again.')
+  if (response.ok) return
+  const fallback = response.status === 401 ? 'Wrong username, email or password.' : 'Sign-in failed. Try again.'
+  throw new Error(error?.message || fallback)
 }
 
 export async function register(form: components['schemas']['RegisterInput']) {

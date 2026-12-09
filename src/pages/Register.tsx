@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { register } from '../api/auth'
 import AuthLayout from '../components/AuthLayout'
 import Field from '../components/Field'
+import FormError from '../components/FormError'
 import Laurel from '../components/Laurel'
 import Sent from '../components/Sent'
 import oliveUrl from '../assets/athena-olive.webp'
@@ -83,13 +84,7 @@ export default function Register() {
           <Field label="Confirm password" type="password" autoComplete="new-password" {...bind('confirmPassword')} />
           <PasswordRules password={form.password} />
 
-          <div role="alert" className="min-h-6 sm:col-span-2">
-            {signUp.error && (
-              <p className="mt-1 mb-2 border-y border-red-400/35 bg-linear-to-b from-red-400/5 to-transparent to-70% py-5 text-center text-xl font-bold italic text-red-300 motion-safe:animate-enter">
-                {signUp.error.message}
-              </p>
-            )}
-          </div>
+          <FormError message={signUp.error?.message} className="sm:col-span-2" />
 
           <button
             type="submit"
