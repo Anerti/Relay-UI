@@ -5,25 +5,28 @@ import AuthLayout from '../components/AuthLayout'
 import Field from '../components/Field'
 import FormError from '../components/FormError'
 import Laurel from '../components/Laurel'
+import ResendLink from '../components/ResendLink'
 import Sent from '../components/Sent'
+import UnlockAccount from '../components/UnlockAccount'
 import oliveUrl from '../assets/athena-olive.webp'
 import owlUrl from '../assets/athena-owl.webp'
 import { clearOnEdit } from './clearOnEdit'
+import { validateEmail } from './emailRule'
 
 const POSES = [owlUrl, oliveUrl]
 
 export default function Login() {
-  const [identifier, setIdentifier] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [tried, setTried] = useState(false)
 
-  const id = identifier.trim()
+  const address = email.trim().toLowerCase()
   const errors = {
-    identifier: id ? undefined : 'Username or email is required.',
+    email: validateEmail(email),
     password: password ? undefined : 'Password is required.',
   }
 
-  const login = useMutation({ mutationFn: () => signIn(identifier, password) })
+  const login = useMutation({ mutationFn: () => signIn(email, password) })
   const edit = clearOnEdit(login)
 
   function submit(e: FormEvent) {
@@ -41,47 +44,52 @@ export default function Login() {
         <span className="font-bold italic">assembly.</span>
       </h1>
       <p className="mt-3 text-lg leading-relaxed text-stone-400">
-        Sign in with your username or email. We confirm every sign-in with a link sent to your inbox.
+        Sign in with your email. We confirm every sign-in with a link sent to your inbox.
       </p>
 
       {login.isSuccess ? (
         <div className="mt-8">
-          <Sent email={id.includes('@') ? id.toLowerCase() : 'the email address on your account'} purpose="sign in" />
+          <Sent email={address} purpose="sign in">
+            <ResendLink email={address} flow="login" />
+          </Sent>
         </div>
       ) : (
-        <form noValidate onSubmit={submit} className="mt-8 grid gap-y-3">
-          <Field
-            name="identifier"
-            label="Username or email"
-            autoComplete="username"
-            spellCheck={false}
-            autoCapitalize="none"
-            value={identifier}
-            error={tried ? errors.identifier : undefined}
-            onChange={edit(setIdentifier)}
-          />
-          <Field
-            name="password"
-            label="Password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            error={tried ? errors.password : undefined}
-            onChange={edit(setPassword)}
-          />
+        <>
+          <form noValidate onSubmit={submit} className="mt-8 grid gap-y-3">
+            <Field
+              name="email"
+              label="Email"
+              type="email"
+              autoComplete="email"
+              spellCheck={false}
+              value={email}
+              error={tried ? errors.email : undefined}
+              onChange={edit(setEmail)}
+            />
+            <Field
+              name="password"
+              label="Password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              error={tried ? errors.password : undefined}
+              onChange={edit(setPassword)}
+            />
 
-          <FormError message={login.error?.message} />
+            <FormError message={login.error?.message} />
 
-          <button
-            type="submit"
-            disabled={login.isPending}
-            className="inline-flex cursor-pointer items-center gap-3 justify-self-center py-2 text-xl font-bold italic transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-500 disabled:cursor-wait disabled:opacity-60"
-          >
-            <Laurel />
-            {login.isPending ? 'Signing in…' : 'Sign in'}
-            <Laurel className="-scale-x-100" />
-          </button>
-        </form>
+            <button
+              type="submit"
+              disabled={login.isPending}
+              className="inline-flex cursor-pointer items-center gap-3 justify-self-center py-2 text-xl font-bold italic transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-500 disabled:cursor-wait disabled:opacity-60"
+            >
+              <Laurel />
+              {login.isPending ? 'Signing in…' : 'Sign in'}
+              <Laurel className="-scale-x-100" />
+            </button>
+          </form>
+          <UnlockAccount email={address} />
+        </>
       )}
     </AuthLayout>
   )

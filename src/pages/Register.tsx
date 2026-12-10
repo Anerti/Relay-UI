@@ -5,6 +5,7 @@ import AuthLayout from '../components/AuthLayout'
 import Field from '../components/Field'
 import FormError from '../components/FormError'
 import Laurel from '../components/Laurel'
+import ResendLink from '../components/ResendLink'
 import Sent from '../components/Sent'
 import oliveUrl from '../assets/athena-olive.webp'
 import owlUrl from '../assets/athena-owl.webp'
@@ -72,7 +73,9 @@ export default function Register() {
 
       {signUp.isSuccess ? (
         <div className="mt-8">
-          <Sent email={form.email.trim().toLowerCase()} purpose="activate your account" />
+          <Sent email={form.email.trim().toLowerCase()} purpose="activate your account">
+            <ResendLink email={form.email} />
+          </Sent>
         </div>
       ) : (
         <form noValidate onSubmit={submit} className="mt-8 grid gap-x-5 gap-y-3 sm:grid-cols-2">

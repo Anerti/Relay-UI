@@ -3,6 +3,8 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 const fetchMock = vi.fn<(req: Request) => Promise<Response>>()
 let signIn: typeof import('../src/api/auth').signIn
 let register: typeof import('../src/api/auth').register
+let resendLink: typeof import('../src/api/auth').resendLink
+let unlockAccount: typeof import('../src/api/auth').unlockAccount
 let confirm: typeof import('../src/api/auth').confirm
 const stored = new Map<string, string>()
 
@@ -14,7 +16,7 @@ beforeAll(async () => {
     setItem: (key: string, value: string) => stored.set(key, value),
     removeItem: (key: string) => stored.delete(key),
   })
-  ;({ signIn, register, confirm } = await import('../src/api/auth'))
+  ;({ signIn, register, resendLink, unlockAccount, confirm } = await import('../src/api/auth'))
 })
 beforeEach(() => {
   fetchMock.mockReset()
@@ -25,51 +27,46 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 describe('signIn', () => {
-  it('sends an email in lower case and a username as typed', async () => {
-    fetchMock.mockImplementation(async () => json(202, { message: 'sent' }))
-    await signIn(' JDoe@Example.com ', 'pw')
-    await signIn(' JDoe ', 'pw')
+  it('posts the email trimmed and in lower case, with the password as typed', async () => {
+    fetchMock.mockResolvedValue(json(202, { message: 'sent' }))
+    await signIn(' JDoe@Example.com ', ' Secret ')
     const [req] = fetchMock.mock.calls[0]
     expect(req.method).toBe('POST')
     expect(req.url).toBe('http://api.test/auth/login')
-    const bodies = await Promise.all(fetchMock.mock.calls.map(([call]) => call.json()))
-    expect(bodies).toEqual([
-      { email: 'jdoe@example.com', password: 'pw' },
-      { username: 'JDoe', password: 'pw' },
-    ])
+    expect(await req.json()).toEqual({ email: 'jdoe@example.com', password: ' Secret ' })
   })
 
   it('shows the server message for wrong credentials', async () => {
     fetchMock.mockResolvedValue(json(401, { message: 'Invalid username/email or password.' }))
-    await expect(signIn('jdoe', 'pw')).rejects.toThrow('Invalid username/email or password.')
+    await expect(signIn('jdoe@example.com', 'pw')).rejects.toThrow('Invalid username/email or password.')
   })
 
   it('falls back to a credentials message on a 401 with an empty body', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 401, headers: { 'Content-Length': '0' } }))
-    await expect(signIn('jdoe', 'pw')).rejects.toThrow('Wrong username, email or password.')
+    await expect(signIn('jdoe@example.com', 'pw')).rejects.toThrow('Wrong username, email or password.')
   })
 
   it('leaves no token after the credentials step', async () => {
     fetchMock.mockResolvedValue(json(202, { message: 'A verification link has been sent to your email', token: 'jwt' }))
-    await signIn('jdoe', 'pw')
+    await signIn('jdoe@example.com', 'pw')
     expect(stored.size).toBe(0)
   })
 
   it('shows the server message for other errors', async () => {
     fetchMock.mockResolvedValue(json(403, { message: 'Account is locked' }))
-    await expect(signIn('jdoe', 'pw')).rejects.toThrow('Account is locked')
+    await expect(signIn('jdoe@example.com', 'pw')).rejects.toThrow('Account is locked')
   })
 
   it('fails on an error with an empty body', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 502, headers: { 'Content-Length': '0' } }))
-    await expect(signIn('jdoe', 'pw')).rejects.toThrow('Sign-in failed. Try again.')
+    await expect(signIn('jdoe@example.com', 'pw')).rejects.toThrow('Sign-in failed. Try again.')
   })
 
   it('reports a network failure', async () => {
     fetchMock.mockImplementationOnce(async () => {
       throw new TypeError('fetch failed')
     })
-    await expect(signIn('jdoe', 'pw')).rejects.toThrow('Cannot reach the server. Try again.')
+    await expect(signIn('jdoe@example.com', 'pw')).rejects.toThrow('Cannot reach the server. Try again.')
   })
 })
 
@@ -116,6 +113,71 @@ describe('register', () => {
       throw new TypeError('fetch failed')
     })
     await expect(register(form)).rejects.toThrow('Cannot reach the server. Try again.')
+  })
+})
+
+describe('resendLink', () => {
+  it('posts the trimmed, lower-case email and defaults to the registration flow', async () => {
+    fetchMock.mockResolvedValue(json(202, { message: 'A verification link has been sent to your email' }))
+    await expect(resendLink(' JDoe@Example.com ')).resolves.toBe('A verification link has been sent to your email')
+    const [req] = fetchMock.mock.calls[0]
+    expect(req.method).toBe('POST')
+    expect(req.url).toBe('http://api.test/auth/resend-link?email=jdoe%40example.com')
+  })
+
+  it('names the login flow in the query', async () => {
+    fetchMock.mockResolvedValue(json(202, { message: 'A verification link has been sent to your email' }))
+    await resendLink('jdoe@example.com', 'login')
+    expect(fetchMock.mock.calls[0][0].url).toBe('http://api.test/auth/resend-link?email=jdoe%40example.com&type=login')
+  })
+
+  it('shows the server message when nothing is pending', async () => {
+    fetchMock.mockResolvedValue(json(403, { message: 'No pending verification found for this email' }))
+    await expect(resendLink('jdoe@example.com')).rejects.toThrow('No pending verification found for this email')
+  })
+
+  it('fails on an error with an empty body', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 502, headers: { 'Content-Length': '0' } }))
+    await expect(resendLink('jdoe@example.com')).rejects.toThrow('Could not resend the link. Try again.')
+  })
+
+  it('reports a network failure', async () => {
+    fetchMock.mockImplementationOnce(async () => {
+      throw new TypeError('fetch failed')
+    })
+    await expect(resendLink('jdoe@example.com')).rejects.toThrow('Cannot reach the server. Try again.')
+  })
+})
+
+describe('unlockAccount', () => {
+  it('posts the trimmed, lower-case email', async () => {
+    fetchMock.mockResolvedValue(
+      json(202, { message: 'A verification link has been sent to your email to unlock your account' }),
+    )
+    await expect(unlockAccount(' JDoe@Example.com ')).resolves.toBe(
+      'A verification link has been sent to your email to unlock your account',
+    )
+    const [req] = fetchMock.mock.calls[0]
+    expect(req.method).toBe('POST')
+    expect(req.url).toBe('http://api.test/auth/unlock')
+    expect(await req.json()).toEqual({ email: 'jdoe@example.com' })
+  })
+
+  it('shows the server message for an account that is not locked', async () => {
+    fetchMock.mockResolvedValue(json(403, { message: 'Account not locked' }))
+    await expect(unlockAccount('jdoe@example.com')).rejects.toThrow('Account not locked')
+  })
+
+  it('fails on an error with an empty body', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 502, headers: { 'Content-Length': '0' } }))
+    await expect(unlockAccount('jdoe@example.com')).rejects.toThrow('Could not request an unlock link. Try again.')
+  })
+
+  it('reports a network failure', async () => {
+    fetchMock.mockImplementationOnce(async () => {
+      throw new TypeError('fetch failed')
+    })
+    await expect(unlockAccount('jdoe@example.com')).rejects.toThrow('Cannot reach the server. Try again.')
   })
 })
 
