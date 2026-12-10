@@ -11,22 +11,22 @@ import UnlockAccount from '../components/UnlockAccount'
 import oliveUrl from '../assets/athena-olive.webp'
 import owlUrl from '../assets/athena-owl.webp'
 import { clearOnEdit } from './clearOnEdit'
-import { validateEmail } from './emailRule'
 
 const POSES = [owlUrl, oliveUrl]
 
 export default function Login() {
-  const [email, setEmail] = useState('')
+  const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [tried, setTried] = useState(false)
 
-  const address = email.trim().toLowerCase()
+  const id = identifier.trim()
+  const address = id.includes('@') ? id.toLowerCase() : ''
   const errors = {
-    email: validateEmail(email),
+    identifier: id ? undefined : 'Username or email is required.',
     password: password ? undefined : 'Password is required.',
   }
 
-  const login = useMutation({ mutationFn: () => signIn(email, password) })
+  const login = useMutation({ mutationFn: () => signIn(identifier, password) })
   const edit = clearOnEdit(login)
 
   function submit(e: FormEvent) {
@@ -44,27 +44,27 @@ export default function Login() {
         <span className="font-bold italic">assembly.</span>
       </h1>
       <p className="mt-3 text-lg leading-relaxed text-stone-400">
-        Sign in with your email. We confirm every sign-in with a link sent to your inbox.
+        Sign in with your username or email. We confirm every sign-in with a link sent to your inbox.
       </p>
 
       {login.isSuccess ? (
         <div className="mt-8">
-          <Sent email={address} purpose="sign in">
-            <ResendLink email={address} flow="login" />
+          <Sent email={address || 'the email address on your account'} purpose="sign in">
+            {address && <ResendLink email={address} flow="login" />}
           </Sent>
         </div>
       ) : (
         <>
           <form noValidate onSubmit={submit} className="mt-8 grid gap-y-3">
             <Field
-              name="email"
-              label="Email"
-              type="email"
-              autoComplete="email"
+              name="identifier"
+              label="Username or email"
+              autoComplete="username"
               spellCheck={false}
-              value={email}
-              error={tried ? errors.email : undefined}
-              onChange={edit(setEmail)}
+              autoCapitalize="none"
+              value={identifier}
+              error={tried ? errors.identifier : undefined}
+              onChange={edit(setIdentifier)}
             />
             <Field
               name="password"

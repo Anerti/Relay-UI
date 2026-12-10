@@ -2,13 +2,11 @@ import { useMutation } from '@tanstack/react-query'
 import { useId, useState, type FormEvent } from 'react'
 import { unlockAccount } from '../api/auth'
 import { validateEmail } from '../pages/emailRule'
+import { actionButton } from './actionButton'
 import Field from './Field'
 import FormError from './FormError'
 
 type Props = { email?: string }
-
-const action =
-  'cursor-pointer self-start border border-gold/40 px-4 py-1.5 text-sm text-gold transition-colors hover:border-gold hover:bg-gold/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-500 disabled:cursor-wait disabled:opacity-60'
 
 export default function UnlockAccount({ email = '' }: Props) {
   const [open, setOpen] = useState(false)
@@ -18,6 +16,15 @@ export default function UnlockAccount({ email = '' }: Props) {
   const panelId = useId()
   const unlock = useMutation({ mutationFn: () => unlockAccount(value) })
   const error = tried ? validateEmail(value) : undefined
+
+  function toggle() {
+    if (!open) {
+      unlock.reset()
+      setTried(false)
+      setValue((current) => current || email)
+    }
+    setOpen(!open)
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -31,8 +38,8 @@ export default function UnlockAccount({ email = '' }: Props) {
       <button
         type="button"
         aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen(!open)}
+        aria-controls={open ? panelId : undefined}
+        onClick={toggle}
         className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left text-sm text-stone-400 transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-500"
       >
         <span className="flex items-center gap-3">
@@ -75,7 +82,7 @@ export default function UnlockAccount({ email = '' }: Props) {
             }}
           />
           <FormError message={unlock.error?.message} />
-          <button type="submit" disabled={unlock.isPending} className={action}>
+          <button type="submit" disabled={unlock.isPending} className={actionButton}>
             {unlock.isPending ? 'Sending…' : 'Send unlock link'}
           </button>
           <p role="status" className="min-h-5 text-sm text-teal-400">

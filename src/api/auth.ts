@@ -9,8 +9,9 @@ export const FLOWS = ['register', 'login', 'unlock-account', 'change-email'] as 
 export type Flow = (typeof FLOWS)[number]
 export const isFlow = (value?: string): value is Flow => FLOWS.includes(value as Flow)
 
-export async function signIn(email: string, password: string) {
-  const body = { email: email.trim().toLowerCase(), password }
+export async function signIn(identifier: string, password: string) {
+  const id = identifier.trim()
+  const body = id.includes('@') ? { email: id.toLowerCase(), password } : { username: id, password }
   const { error, response } = await api.POST('/auth/login', { body }).catch(unreachable)
   if (response.ok) return
   const fallback = response.status === 401 ? 'Wrong username, email or password.' : 'Sign-in failed. Try again.'
@@ -29,18 +30,22 @@ export async function register(form: components['schemas']['RegisterInput']) {
   if (!response.ok) throw new Error(error?.message || 'Registration failed. Try again.')
 }
 
-export async function resendLink(email: string, flow?: 'login') {
+export type ResendFlow = 'login' | 'unlock-account' | 'change-email' | 'change-password'
+
+const LINK_SENT = 'A verification link has been sent to your email.'
+
+export async function resendLink(email: string, flow?: ResendFlow) {
   const query = { email: email.trim().toLowerCase(), ...(flow ? { type: flow } : {}) }
   const { data, error, response } = await api.POST('/auth/resend-link', { params: { query } }).catch(unreachable)
   if (!response.ok) throw new Error(error?.message || 'Could not resend the link. Try again.')
-  return data?.message
+  return data?.message || LINK_SENT
 }
 
 export async function unlockAccount(email: string) {
   const body = { email: email.trim().toLowerCase() }
   const { data, error, response } = await api.POST('/auth/unlock', { body }).catch(unreachable)
   if (!response.ok) throw new Error(error?.message || 'Could not request an unlock link. Try again.')
-  return data?.message
+  return data?.message || LINK_SENT
 }
 
 function postConfirmation(flow: Flow, code: string) {

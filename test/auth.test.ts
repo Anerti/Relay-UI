@@ -27,13 +27,18 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 describe('signIn', () => {
-  it('posts the email trimmed and in lower case, with the password as typed', async () => {
-    fetchMock.mockResolvedValue(json(202, { message: 'sent' }))
+  it('sends an email in lower case and a username as typed', async () => {
+    fetchMock.mockImplementation(async () => json(202, { message: 'sent' }))
     await signIn(' JDoe@Example.com ', ' Secret ')
+    await signIn(' JDoe ', ' Secret ')
     const [req] = fetchMock.mock.calls[0]
     expect(req.method).toBe('POST')
     expect(req.url).toBe('http://api.test/auth/login')
-    expect(await req.json()).toEqual({ email: 'jdoe@example.com', password: ' Secret ' })
+    const bodies = await Promise.all(fetchMock.mock.calls.map(([call]) => call.json()))
+    expect(bodies).toEqual([
+      { email: 'jdoe@example.com', password: ' Secret ' },
+      { username: 'JDoe', password: ' Secret ' },
+    ])
   })
 
   it('shows the server message for wrong credentials', async () => {
@@ -147,6 +152,11 @@ describe('resendLink', () => {
     })
     await expect(resendLink('jdoe@example.com')).rejects.toThrow('Cannot reach the server. Try again.')
   })
+
+  it('falls back to a sent message on an accepted empty body', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 202 }))
+    await expect(resendLink('jdoe@example.com')).resolves.toBe('A verification link has been sent to your email.')
+  })
 })
 
 describe('unlockAccount', () => {
@@ -178,6 +188,11 @@ describe('unlockAccount', () => {
       throw new TypeError('fetch failed')
     })
     await expect(unlockAccount('jdoe@example.com')).rejects.toThrow('Cannot reach the server. Try again.')
+  })
+
+  it('falls back to a sent message on an accepted empty body', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 202 }))
+    await expect(unlockAccount('jdoe@example.com')).resolves.toBe('A verification link has been sent to your email.')
   })
 })
 
