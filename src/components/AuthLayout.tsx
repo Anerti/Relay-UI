@@ -1,8 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import ApiStatus from './ApiStatus'
 import GreekBorder from './GreekBorder'
 import Meander from './Meander'
+import SiteHeader from './SiteHeader'
 import StatueField from './StatueField'
 
 type Props = {
@@ -23,12 +23,7 @@ export default function AuthLayout({ poses, prompt, to, linkLabel, children }: P
 
       <GreekBorder />
 
-      <header className="relative mx-auto flex max-w-7xl items-center justify-between px-6 pt-10 pb-6 lg:px-16">
-        <Link to="/" className="font-title text-2xl tracking-[0.2em] transition-colors hover:text-gold">
-          RELAY
-        </Link>
-        <ApiStatus />
-      </header>
+      <SiteHeader />
 
       <main className="relative mx-auto grid max-w-7xl gap-8 px-6 pb-24 lg:min-h-[calc(100svh-6rem)] lg:grid-cols-[1fr_minmax(0,34rem)] lg:items-center lg:gap-12 lg:px-16 lg:pb-0">
         <div className="flex flex-col gap-3 [--statue-h:30svh] sm:[--statue-h:52svh] lg:self-start lg:pt-1 lg:[--statue-h:min(84svh,calc(100svh-11.5rem))]">

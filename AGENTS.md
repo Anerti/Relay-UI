@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Relay-UI is the web client for the Relay API (`../../IdeaProjects/Relay`, a Spring Boot app with its own `AGENTS.md`). The auth pages are connected to the API: landing, registration, sign-in, emailed-link confirmation and the route guard. The dashboard (messages, AI conversations, users, security, profile) still runs on mock data from `src/pages/dashboardData.ts` and calls no endpoint yet.
+Relay-UI is the web client for the Relay API (`../../IdeaProjects/Relay`, a Spring Boot app with its own `AGENTS.md`). The auth pages are connected to the API: landing, registration, sign-in, emailed-link confirmation and the route guard, plus the wildcard 404 and the root error page. The dashboard (messages, AI conversations, users, security, profile) still runs on mock data from `src/pages/dashboardData.ts` and calls no endpoint yet.
 
 ## Stack
 
@@ -30,15 +30,15 @@ Run test, lint and build before calling a change done. The build type-checks `te
 
 | Path | Holds |
 |---|---|
-| `main.tsx` | Router and `QueryClient`. Routes: `/`, `/register`, `/login`, `/verify/:flow/:token`, and `/dashboard/:view?/:sub?/:id?` behind `RequireAuth` |
+| `main.tsx` | Router and `QueryClient`. Routes: `/`, `/register`, `/login`, `/verify/:flow/:token`, `/dashboard/:view?/:sub?/:id?` behind `RequireAuth`, and `*` for the 404, all under a root `errorElement` (`RouteError`) |
 | `api/client.ts` | The openapi-fetch `api` client and the `token` store (`sessionStorage` key `relay.token`). Middleware sends `Authorization: Bearer` and clears the token on any 401 |
 | `api/auth.ts` | `signIn`, `register` and `confirm(flow, code)` for the four emailed-link flows (`FLOWS`, `isFlow`) |
 | `api/schema.d.ts` | Generated. Never edit it by hand |
-| `components/` | Shared UI: `AuthLayout` (statue, header, `ApiStatus`, borders), `Field`, `FormError`, `Sent`, `Laurel`, `GreekBorder`/`Meander` + `useMeanderLamp`, `StatueField` (canvas dot statue), `RequireAuth`, `DashShell` (dashboard nav plus shared bits: `focusRing`, `heading`, `Avatar`, `AiTag`, `SeverityMark`, `When`, `Composer`), `WorldMap` + `worldLand` |
-| `pages/` | Route components (`Landing`, `Register`, `Login`, `Verify`, `Dashboard`, `Security`) and their pure logic modules: `registerRules.ts` (client validation mirroring the backend), `clearOnEdit.ts`, `dashboardData.ts` (mock data typed from the schema, plus formatting and aggregation helpers) |
+| `components/` | Shared UI: `SiteHeader` (wordmark, `ApiStatus`), `AuthLayout` (statue, header, borders), `LaurelAction`, `ErrorActions`, `Field`, `FormError`, `Sent`, `Laurel`, `GreekBorder`/`Meander` + `useMeanderLamp`, `StatueField` (canvas dot statue) + `athenaPoses`, `RequireAuth`, `DashShell` (dashboard nav plus shared bits: `focusRing`, `heading`, `Avatar`, `AiTag`, `SeverityMark`, `When`, `Composer`), `WorldMap` + `worldLand` |
+| `pages/` | Route components (`Landing`, `Register`, `Login`, `Verify`, `Dashboard`, `Security`) and the error page (`ErrorPage` with `RouteError`), plus their pure logic modules: `registerRules.ts` (client validation mirroring the backend), `clearOnEdit.ts`, `dashboardData.ts` (mock data typed from the schema, plus formatting and aggregation helpers), `errorCopy.ts` (copy and action for a status), `errorStatus.ts` (a route error response or a client failure) |
 | `assets/` | Athena statue poses (`athena*.webp`), fonts (`greek-freak.ttf`, `diamond-mask.ttf`) |
 | `index.css` | Fonts, `@theme` tokens, and the meander, laurel and `.select` styles |
-| `test/` | Vitest suites, one per module (`auth`, `registerRules`, `dashboardData`, `requireAuth`, `clearOnEdit`) |
+| `test/` | Vitest suites, one per module (`auth`, `registerRules`, `dashboardData`, `requireAuth`, `clearOnEdit`, `errorCopy`, `errorStatus`) |
 
 ## Conventions
 
@@ -54,7 +54,7 @@ Run test, lint and build before calling a change done. The build type-checks `te
 
 ## Tests
 
-- No DOM environment. Test logic in pure modules (`registerRules`, `dashboardData`, `clearOnEdit`). Components without hooks can be called as functions (`(RequireAuth() as ReactElement).type`). Logic in a page that uses hooks gets extracted into a pure helper next to the page before it is tested. Don't add jsdom, happy-dom or Testing Library without asking.
+- No DOM environment. Test logic in pure modules (`registerRules`, `dashboardData`, `clearOnEdit`, `errorCopy`, `errorStatus`). Components without hooks can be called as functions (`(RequireAuth() as ReactElement).type`). Logic in a page that uses hooks gets extracted into a pure helper next to the page before it is tested. Don't add jsdom, happy-dom or Testing Library without asking.
 - API tests stub `fetch` with `vi.fn<(req: Request) => Promise<Response>>()`, call `vi.stubEnv('VITE_API_URL', 'http://api.test')` before the dynamic import of the module, and use a Map-backed `sessionStorage` stub that is cleared in `beforeEach`. Assert `req.method`, `req.url`, `await req.json()`, the stored token, and every error path: the server message, an empty body, and a network failure.
 - Verify against a running backend only with invalid input or fake tokens. Real sign-ups create accounts and send email.
 
