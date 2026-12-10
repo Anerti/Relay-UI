@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react'
+
 const focusOnMount = (el: HTMLElement | null) => el?.focus()
 
-export default function Sent({ email, purpose }: { email: string; purpose: string }) {
+export default function Sent({ email, purpose, children }: { email: string; purpose: string; children?: ReactNode }) {
   return (
     <section className="border-y border-gold/30 py-10">
       <h2 ref={focusOnMount} tabIndex={-1} className="text-3xl font-bold italic outline-none">
@@ -11,6 +13,7 @@ export default function Sent({ email, purpose }: { email: string; purpose: strin
         confirm to {purpose}.
       </p>
       <p className="mt-6 text-sm text-stone-500">Nothing yet? Check your spam folder.</p>
+      {children}
     </section>
   )
 }

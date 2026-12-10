@@ -1,17 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
-import ApiStatus from '../components/ApiStatus'
 import GreekBorder from '../components/GreekBorder'
-import Laurel from '../components/Laurel'
+import LaurelAction from '../components/LaurelAction'
 import Meander from '../components/Meander'
+import SiteHeader from '../components/SiteHeader'
 import StatueField from '../components/StatueField'
-import statueUrl from '../assets/athena.webp'
-import oliveUrl from '../assets/athena-olive.webp'
-import owlUrl from '../assets/athena-owl.webp'
+import { POSES } from '../components/athenaPoses'
 
 const PHRASES = ['Messages and AI,', 'Secure messaging,', 'Private by design,', 'Verified sign-ins,']
 const GLYPHS = 'ABDEGHKMNPRSTXZabdeghkmnprstxz'
-const POSES = [statueUrl, oliveUrl, owlUrl]
 
 function useScramble() {
   const [text, setText] = useState(PHRASES[0])
@@ -46,23 +42,6 @@ function useScramble() {
   return text
 }
 
-function Action({ to, label, onActive }: { to: string; label: string; onActive: (on: boolean) => void }) {
-  return (
-    <Link
-      to={to}
-      onPointerEnter={() => onActive(true)}
-      onPointerLeave={() => onActive(false)}
-      onFocus={() => onActive(true)}
-      onBlur={() => onActive(false)}
-      className="inline-flex items-center gap-3 py-2 text-xl font-bold italic transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-500"
-    >
-      <Laurel />
-      {label}
-      <Laurel className="-scale-x-100" />
-    </Link>
-  )
-}
-
 export default function Landing() {
   const title = useScramble()
   const statueSlot = useRef<HTMLDivElement>(null)
@@ -74,10 +53,7 @@ export default function Landing() {
 
       <GreekBorder />
 
-      <header className="relative mx-auto flex max-w-7xl items-center justify-between px-6 pt-10 pb-6 lg:px-16">
-        <span className="font-title text-2xl tracking-[0.2em]">RELAY</span>
-        <ApiStatus />
-      </header>
+      <SiteHeader />
 
       <main className="relative mx-auto grid max-w-7xl gap-8 px-6 pb-16 lg:min-h-[calc(100svh-6rem)] lg:grid-cols-[minmax(0,36rem)_1fr] lg:items-center lg:gap-12 lg:px-16 lg:pb-0">
         <div aria-hidden ref={statueSlot} className="h-[30svh] sm:h-[52svh] lg:order-last lg:h-[84svh]" />
@@ -94,8 +70,8 @@ export default function Landing() {
             account stays yours.
           </p>
           <div className="mt-8 flex flex-wrap gap-x-8 gap-y-2 sm:mt-10">
-            <Action to="/login" label="Sign in" onActive={(on) => setPose(on ? 2 : 0)} />
-            <Action to="/register" label="Create an account" onActive={(on) => setPose(on ? 1 : 0)} />
+            <LaurelAction to="/login" label="Sign in" onActive={(on) => setPose(on ? 2 : 0)} />
+            <LaurelAction to="/register" label="Create an account" onActive={(on) => setPose(on ? 1 : 0)} />
           </div>
         </div>
       </main>

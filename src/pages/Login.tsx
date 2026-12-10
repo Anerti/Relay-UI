@@ -5,7 +5,9 @@ import AuthLayout from '../components/AuthLayout'
 import Field from '../components/Field'
 import FormError from '../components/FormError'
 import Laurel from '../components/Laurel'
+import ResendLink from '../components/ResendLink'
 import Sent from '../components/Sent'
+import UnlockAccount from '../components/UnlockAccount'
 import oliveUrl from '../assets/athena-olive.webp'
 import owlUrl from '../assets/athena-owl.webp'
 import { clearOnEdit } from './clearOnEdit'
@@ -18,6 +20,7 @@ export default function Login() {
   const [tried, setTried] = useState(false)
 
   const id = identifier.trim()
+  const address = id.includes('@') ? id.toLowerCase() : ''
   const errors = {
     identifier: id ? undefined : 'Username or email is required.',
     password: password ? undefined : 'Password is required.',
@@ -46,42 +49,47 @@ export default function Login() {
 
       {login.isSuccess ? (
         <div className="mt-8">
-          <Sent email={id.includes('@') ? id.toLowerCase() : 'the email address on your account'} purpose="sign in" />
+          <Sent email={address || 'the email address on your account'} purpose="sign in">
+            {address && <ResendLink email={address} flow="login" />}
+          </Sent>
         </div>
       ) : (
-        <form noValidate onSubmit={submit} className="mt-8 grid gap-y-3">
-          <Field
-            name="identifier"
-            label="Username or email"
-            autoComplete="username"
-            spellCheck={false}
-            autoCapitalize="none"
-            value={identifier}
-            error={tried ? errors.identifier : undefined}
-            onChange={edit(setIdentifier)}
-          />
-          <Field
-            name="password"
-            label="Password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            error={tried ? errors.password : undefined}
-            onChange={edit(setPassword)}
-          />
+        <>
+          <form noValidate onSubmit={submit} className="mt-8 grid gap-y-3">
+            <Field
+              name="identifier"
+              label="Username or email"
+              autoComplete="username"
+              spellCheck={false}
+              autoCapitalize="none"
+              value={identifier}
+              error={tried ? errors.identifier : undefined}
+              onChange={edit(setIdentifier)}
+            />
+            <Field
+              name="password"
+              label="Password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              error={tried ? errors.password : undefined}
+              onChange={edit(setPassword)}
+            />
 
-          <FormError message={login.error?.message} />
+            <FormError message={login.error?.message} />
 
-          <button
-            type="submit"
-            disabled={login.isPending}
-            className="inline-flex cursor-pointer items-center gap-3 justify-self-center py-2 text-xl font-bold italic transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-500 disabled:cursor-wait disabled:opacity-60"
-          >
-            <Laurel />
-            {login.isPending ? 'Signing in…' : 'Sign in'}
-            <Laurel className="-scale-x-100" />
-          </button>
-        </form>
+            <button
+              type="submit"
+              disabled={login.isPending}
+              className="inline-flex cursor-pointer items-center gap-3 justify-self-center py-2 text-xl font-bold italic transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-500 disabled:cursor-wait disabled:opacity-60"
+            >
+              <Laurel />
+              {login.isPending ? 'Signing in…' : 'Sign in'}
+              <Laurel className="-scale-x-100" />
+            </button>
+          </form>
+          <UnlockAccount email={address} />
+        </>
       )}
     </AuthLayout>
   )

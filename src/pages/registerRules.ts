@@ -1,7 +1,8 @@
+import { validateEmail } from './emailRule'
+
 export type RegisterForm = Record<'firstName' | 'lastName' | 'username' | 'email' | 'password' | 'confirmPassword', string>
 
 const len = (s: string) => [...s].length
-const EMAIL = /^[a-z0-9_-]+(\.[a-z0-9_-]+)*@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/
 const NAME = /^[\p{L}\p{M}]+([ '’-][\p{L}\p{M}]+)*$/u
 
 export const PASSWORD_RULES: [string, (p: string) => boolean][] = [
@@ -30,10 +31,8 @@ export function validate(f: RegisterForm): Partial<RegisterForm> {
   else if (len(user) < 2) errors.username = 'Username must be at least 2 characters.'
   else if (len(user) > 50) errors.username = 'Username must be 50 characters or fewer.'
 
-  const email = f.email.trim()
-  if (!email) errors.email = 'Email address is required.'
-  else if (len(email) > 100) errors.email = 'Email address must be 100 characters or fewer.'
-  else if (!EMAIL.test(email.toLowerCase())) errors.email = 'Enter a valid email address.'
+  const email = validateEmail(f.email)
+  if (email) errors.email = email
 
   const p = f.password
   if (!p) errors.password = 'Password is required.'
