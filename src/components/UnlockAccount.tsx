@@ -27,18 +27,36 @@ export default function UnlockAccount({ email = '' }: Props) {
   }
 
   return (
-    <section className="mt-8 border-t border-stone-800 pt-5">
+    <section className="mt-8 border border-stone-800">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen(!open)}
-        className="cursor-pointer text-sm text-stone-400 transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-500"
+        className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left text-sm text-stone-400 transition-colors hover:text-gold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-500"
       >
-        Locked out of your account?
+        <span className="flex items-center gap-3">
+          <span aria-hidden className="size-1.5 rotate-45 bg-gold" />
+          Locked out of your account?
+        </span>
+        <svg
+          aria-hidden
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          className={`size-3 shrink-0 motion-safe:transition-transform ${open ? 'rotate-180' : ''}`}
+        >
+          <path d="M3 6l5 5 5-5" />
+        </svg>
       </button>
       {open && (
-        <form id={panelId} noValidate onSubmit={submit} className="mt-4 flex flex-col gap-3">
+        <form
+          id={panelId}
+          noValidate
+          onSubmit={submit}
+          className="flex flex-col gap-3 border-t border-stone-800 px-4 py-4"
+        >
           <p className="text-sm text-stone-500">
             Enter the email address on the account. We will send a link that unlocks it.
           </p>
