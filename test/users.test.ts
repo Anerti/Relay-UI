@@ -64,14 +64,23 @@ describe('getUser', () => {
 })
 
 describe('updateUser', () => {
-  it('patches the user and returns the updated account', async () => {
+  it('patches the user, trims the names, and returns the updated account', async () => {
     fetchMock.mockResolvedValue(json(200, { ...user, firstName: 'Janet' }))
-    const body = { username: 'jdoe', firstName: 'Janet', lastName: 'Doe' }
-    await expect(updateUser('u1', body)).resolves.toEqual({ ...user, firstName: 'Janet' })
+    await expect(updateUser('u1', { username: ' jdoe ', firstName: ' Janet ', lastName: ' Doe ' })).resolves.toEqual({
+      ...user,
+      firstName: 'Janet',
+    })
     const [req] = fetchMock.mock.calls[0]
     expect(req.method).toBe('PATCH')
     expect(req.url).toBe('http://api.test/users/u1')
-    expect(await req.json()).toEqual(body)
+    expect(await req.json()).toEqual({ username: 'jdoe', firstName: 'Janet', lastName: 'Doe' })
+  })
+
+  it('sends only the fields it was given', async () => {
+    fetchMock.mockResolvedValue(json(200, user))
+    await updateUser('u1', { firstName: ' Janet ' })
+    const [req] = fetchMock.mock.calls[0]
+    expect(await req.json()).toEqual({ firstName: 'Janet' })
   })
 
   it('shows the server message for a validation failure or a taken username', async () => {

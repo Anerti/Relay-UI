@@ -127,11 +127,10 @@ export function When({ iso, className = '' }: { iso: string; className?: string 
 
 const AVATAR = { sm: 'size-9 text-sm', md: 'size-10 text-base', lg: 'size-16 text-2xl', xl: 'size-24 text-4xl' }
 
-export function Avatar({ name, size = 'md', title }: { name: string; size?: keyof typeof AVATAR; title?: string }) {
+export function Avatar({ name, size = 'md' }: { name: string; size?: keyof typeof AVATAR }) {
   return (
     <span
       aria-hidden
-      title={title}
       className={`grid shrink-0 place-items-center rounded-full border border-gold/50 bg-stone-900 font-bold tracking-wide text-gold shadow-[inset_0_0_0_3px_var(--color-stone-950)] ${AVATAR[size]}`}
     >
       {initials(name)}

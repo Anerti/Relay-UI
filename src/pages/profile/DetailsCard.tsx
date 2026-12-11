@@ -20,8 +20,7 @@ export default function DetailsCard({ user, onDirtyChange }: { user: ProfileUser
   const dirty = form.username !== user.username || form.firstName !== user.firstName || form.lastName !== user.lastName
 
   const update = useMutation({
-    mutationFn: () =>
-      updateUser(user.id, { username: form.username.trim(), firstName: form.firstName.trim(), lastName: form.lastName.trim() }),
+    mutationFn: () => updateUser(user.id, form),
     onSuccess: (updated) => {
       queryClient.setQueryData(['user', user.id], updated)
       setForm({ username: updated.username, firstName: updated.firstName, lastName: updated.lastName })

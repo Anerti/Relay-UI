@@ -49,6 +49,7 @@ export default function DeleteCard({ user }: { user: { id: string; username: str
                 autoCapitalize="none"
                 placeholder={user.username}
                 value={phrase}
+                maxLength={50}
                 disabled={remove.isPending}
                 serifLabel
                 compact
@@ -66,6 +67,7 @@ export default function DeleteCard({ user }: { user: { id: string; username: str
               <ProfileButton
                 variant="secondary"
                 centered={false}
+                disabled={remove.isPending}
                 onClick={() => {
                   setConfirming(false)
                   setPhrase('')

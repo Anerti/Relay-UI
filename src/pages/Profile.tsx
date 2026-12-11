@@ -22,8 +22,6 @@ export default function Profile() {
     queryKey: ['user', userId],
     queryFn: () => getUser(userId!),
     enabled: !!userId,
-    staleTime: 5 * 60_000,
-    refetchOnWindowFocus: false,
   })
   const user = query.data
   const activeSection: ProfileSection = isProfileSection(sub) ? sub : 'details'

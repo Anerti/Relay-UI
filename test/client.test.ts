@@ -54,37 +54,52 @@ describe('currentUserId', () => {
   })
 })
 
+const unauthorized = (message?: string) =>
+  new Response(message === undefined ? null : JSON.stringify({ message }), {
+    status: 401,
+    headers: { 'Content-Type': 'application/json' },
+  })
+
+const setToken = () => stored.set('relay.token', 'jwt')
+
 describe('authentication response middleware', () => {
   it('keeps the session when the current password is rejected', async () => {
-    stored.set('relay.token', 'jwt')
-    fetchMock.mockResolvedValue(new Response(JSON.stringify({ message: 'Invalid credentials' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    }))
+    setToken()
+    fetchMock.mockResolvedValue(unauthorized('Invalid credentials'))
 
     await api.POST('/auth/change-password', {
       body: { oldPassword: 'wrong', newPassword: 'New-Password1!', confirmNewPassword: 'New-Password1!' },
     })
     expect(stored.get('relay.token')).toBe('jwt')
 
-    fetchMock.mockResolvedValue(new Response(JSON.stringify({ message: 'Invalid credentials' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    }))
+    fetchMock.mockResolvedValue(unauthorized('Invalid credentials'))
     await api.POST('/auth/change-email', { body: { newEmail: 'new@example.com', password: 'wrong' } })
     expect(stored.get('relay.token')).toBe('jwt')
   })
 
-  it('still clears the session for an authentication failure on those endpoints', async () => {
-    stored.set('relay.token', 'jwt')
-    fetchMock.mockResolvedValue(new Response(JSON.stringify({ message: 'Authentication required.' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    }))
+  it('clears the session for an authentication failure on those endpoints', async () => {
+    setToken()
+    fetchMock.mockResolvedValue(unauthorized('Authentication required.'))
 
     await api.POST('/auth/change-password', {
       body: { oldPassword: 'old', newPassword: 'New-Password1!', confirmNewPassword: 'New-Password1!' },
     })
+    expect(stored.has('relay.token')).toBe(false)
+  })
+
+  it('clears the session for a 401 from any other endpoint', async () => {
+    setToken()
+    fetchMock.mockResolvedValue(unauthorized('Authentication required.'))
+
+    await api.GET('/users/{userId}', { params: { path: { userId: 'u1' } } })
+    expect(stored.has('relay.token')).toBe(false)
+  })
+
+  it('clears the session when a rejected change has no JSON body', async () => {
+    setToken()
+    fetchMock.mockResolvedValue(unauthorized())
+
+    await api.POST('/auth/change-email', { body: { newEmail: 'new@example.com', password: 'wrong' } })
     expect(stored.has('relay.token')).toBe(false)
   })
 })

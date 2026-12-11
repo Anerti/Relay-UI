@@ -10,6 +10,10 @@ export const token = {
   clear: () => sessionStorage.removeItem(TOKEN_KEY),
 }
 
+export const unreachable = (): never => {
+  throw new Error('Cannot reach the server. Try again.')
+}
+
 export type Claims = { sub?: unknown; exp?: unknown }
 
 export function decode(jwt: string): Claims | null {

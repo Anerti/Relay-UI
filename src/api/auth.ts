@@ -1,9 +1,5 @@
-import { api, token } from './client'
+import { api, token, unreachable } from './client'
 import type { components } from './schema'
-
-const unreachable = () => {
-  throw new Error('Cannot reach the server. Try again.')
-}
 
 export const FLOWS = ['register', 'login', 'unlock-account', 'change-email'] as const
 export type Flow = (typeof FLOWS)[number]

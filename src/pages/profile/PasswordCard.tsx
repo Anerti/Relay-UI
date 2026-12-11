@@ -22,6 +22,7 @@ function PasswordField({ visible, onToggle, ...field }: FieldProps & { visible: 
         action={
           <button
             type="button"
+            aria-label={`${field.label} visibility`}
             aria-pressed={visible}
             onClick={onToggle}
             className={`mr-1 min-h-11 cursor-pointer px-2 text-xs tracking-[0.12em] text-stone-400 uppercase transition-colors hover:text-gold ${focusRing}`}
@@ -122,7 +123,7 @@ export default function PasswordCard() {
             <p aria-live="polite" className="mt-2 text-xs text-stone-400">
               {met} of {total} requirements met
             </p>
-            <ul className="mt-2 grid gap-x-5 gap-y-1.5 text-sm sm:grid-cols-2">
+            <ul id="newPassword-hint" className="mt-2 grid gap-x-5 gap-y-1.5 text-sm sm:grid-cols-2">
               {checks.map(({ label, met: passed }) => (
                 <li key={label} className={`flex items-center gap-2 transition-colors ${passed ? 'text-gold' : 'text-stone-400'}`}>
                   <span aria-hidden className={`size-1.5 shrink-0 rotate-45 ${passed ? 'bg-gold' : 'border border-stone-600'}`} />

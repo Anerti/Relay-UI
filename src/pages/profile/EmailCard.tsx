@@ -50,7 +50,7 @@ export default function EmailCard({ currentEmail }: { currentEmail: string }) {
           <p className="mt-2 text-sm leading-relaxed text-stone-500">
             Your current address remains active until you confirm the link within 15 minutes.
           </p>
-          <ResendLink email={normalizedEmail} flow="change-email" centered />
+          <ResendLink email={currentEmail} flow="change-email" centered compact />
           <div className="mt-4 flex justify-center">
             <ProfileButton
               variant="ghost"
