@@ -1,9 +1,8 @@
-import { Fragment, useEffect, useRef, useState, type ChangeEvent, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
-import { token } from '../api/client'
 import DashShell, { AiTag, Avatar, Composer, focusRing, heading, SeverityMark, When } from '../components/DashShell'
-import Field from '../components/Field'
-import { validate } from './registerRules'
+import Profile from './Profile'
+import { isProfileSection } from './profileSections'
 import Security from './Security'
 import {
   ago,
@@ -147,95 +146,6 @@ function Users() {
   )
 }
 
-function Profile({ me, onSave }: { me: S['User']; onSave: (u: S['User']) => void }) {
-  const navigate = useNavigate()
-  const [form, setForm] = useState({ username: me.username, firstName: me.firstName, lastName: me.lastName })
-  const [tried, setTried] = useState(false)
-  const [saved, setSaved] = useState(false)
-  const all = validate({ ...form, email: '', password: '', confirmPassword: '' })
-  const errors = { username: all.username, firstName: all.firstName, lastName: all.lastName }
-  const ok = !errors.username && !errors.firstName && !errors.lastName
-  const bind = (k: keyof typeof form) => ({
-    name: k,
-    value: form[k],
-    error: tried ? errors[k] : undefined,
-    onChange: (e: ChangeEvent<HTMLInputElement>) => {
-      setForm((f) => ({ ...f, [k]: e.target.value }))
-      setSaved(false)
-    },
-  })
-
-  return (
-    <div className="flex flex-col gap-10">
-      <div className="flex items-center gap-5">
-        <Avatar name={`${me.firstName} ${me.lastName}`} size="lg" />
-        <div className="min-w-0">
-          <h1 className="truncate text-3xl font-bold italic">
-            {me.firstName} {me.lastName}
-          </h1>
-          <p className="mt-1 text-stone-400">
-            @{me.username} · member since {new Date(me.createdAt).toLocaleDateString('en', { month: 'long', year: 'numeric' })}
-          </p>
-        </div>
-      </div>
-
-      <div className="grid items-start gap-x-12 gap-y-10 xl:grid-cols-2">
-        <form
-          noValidate
-          onSubmit={(e) => {
-            e.preventDefault()
-            setTried(true)
-            if (!ok) return
-            onSave({ ...me, username: form.username.trim().toLowerCase(), firstName: form.firstName.trim(), lastName: form.lastName.trim(), updatedAt: now() })
-            setSaved(true)
-          }}
-        >
-          <h2 className={`mb-4 border-b border-gold/30 pb-2 ${heading} text-stone-400`}>Details</h2>
-          <Field label="Username" autoComplete="username" spellCheck={false} autoCapitalize="none" {...bind('username')} />
-          <Field label="First name" autoComplete="given-name" {...bind('firstName')} />
-          <Field label="Last name" autoComplete="family-name" {...bind('lastName')} />
-          <div className="flex items-baseline gap-4">
-            <button type="submit" className={`cursor-pointer border border-gold/40 px-4 py-1.5 font-bold italic transition-colors hover:border-gold hover:text-gold ${focusRing}`}>
-              Save changes
-            </button>
-            <p role="status" className="text-sm text-teal-400">
-              {saved && 'Saved.'}
-            </p>
-          </div>
-        </form>
-        <div className="flex flex-col gap-10">
-          <section>
-            <h2 className={`border-b border-gold/30 pb-2 ${heading} text-stone-400`}>Account</h2>
-            <dl className="divide-y divide-stone-800">
-              {[
-                ['Email', me.email],
-                ['Role', me.role],
-                ['Status', me.userStatus],
-              ].map(([k, v]) => (
-                <div key={k} className="flex items-baseline justify-between gap-4 py-3">
-                  <dt className="text-stone-500">{k}</dt>
-                  <dd>{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-
-          <button
-            type="button"
-            onClick={() => {
-              token.clear()
-              navigate('/')
-            }}
-            className={`cursor-pointer self-start text-lg font-bold italic text-red-300 transition-colors hover:text-red-200 ${focusRing}`}
-          >
-            Sign out
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export default function Dashboard() {
   const { view, sub, id } = useParams()
   const [params, setParams] = useSearchParams()
@@ -246,7 +156,6 @@ export default function Dashboard() {
   const [events, setEvents] = useState(EVENTS)
   const [writing, setWriting] = useState<Record<string, boolean>>({})
   const [queries, setQueries] = useState({ dm: '', ai: '' })
-  const [me, setMe] = useState(ME)
   const slot = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
 
@@ -443,12 +352,14 @@ export default function Dashboard() {
 
   const { openAlerts } = summary(hosts, events)
   if (view && !['security', 'profile', 'users', 'ai'].includes(view)) return <Navigate to="/dashboard" replace />
-  if ((sub && view !== 'security' && !isAi) || (id && view !== 'security')) return <Navigate to={`/dashboard/${view ?? ''}`} replace />
+  if (view === 'profile' && sub && !isProfileSection(sub)) return <Navigate to="/dashboard/profile" replace />
+  if ((sub && view !== 'security' && view !== 'profile' && !isAi) || (id && view !== 'security'))
+    return <Navigate to={`/dashboard/${view ?? ''}`} replace />
   if (view && !isAi)
     return (
       <DashShell statueSlot={slot} statueKey="page" alerts={openAlerts}>
         <StatuePage slot={slot}>
-          {view === 'security' ? <Security sub={sub} id={id} hosts={hosts} events={events} onToggle={toggleHost} /> : view === 'users' ? <Users /> : <Profile me={me} onSave={setMe} />}
+          {view === 'security' ? <Security sub={sub} id={id} hosts={hosts} events={events} onToggle={toggleHost} /> : view === 'users' ? <Users /> : <Profile />}
         </StatuePage>
       </DashShell>
     )

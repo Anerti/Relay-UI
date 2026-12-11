@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PASSWORD_RULES, validate, type RegisterForm } from '../src/pages/registerRules'
+import { PASSWORD_RULES, validate, validateIdentity, validatePasswordChange, type ChangePasswordForm, type RegisterForm } from '../src/pages/registerRules'
 
 const valid: RegisterForm = {
   firstName: 'Anne-Marie',
@@ -107,6 +107,22 @@ describe('validate', () => {
   })
 })
 
+describe('validateIdentity', () => {
+  const identity = { firstName: 'Anne-Marie', lastName: 'O’Brien', username: 'jdoe_1' }
+
+  it('accepts the fields edited in the profile details card', () => {
+    expect(validateIdentity(identity)).toEqual({})
+  })
+
+  it('applies the same name and username rules as registration', () => {
+    expect(validateIdentity({ firstName: '', lastName: 'R2D2', username: 'j.doe' })).toEqual({
+      firstName: 'First name is required.',
+      lastName: 'Last name can only contain letters, spaces, hyphens and apostrophes.',
+      username: 'Username can only contain letters, digits, hyphens and underscores.',
+    })
+  })
+})
+
 describe('PASSWORD_RULES', () => {
   const met = (p: string) => PASSWORD_RULES.filter(([, ok]) => ok(p)).map(([label]) => label)
 
@@ -119,5 +135,47 @@ describe('PASSWORD_RULES', () => {
   it('counts Unicode characters toward the length', () => {
     expect(met('ééééééééééé')).not.toContain('At least 12 characters')
     expect(met('éééééééééééé')).toContain('At least 12 characters')
+  })
+})
+
+describe('validatePasswordChange', () => {
+  const validChange: ChangePasswordForm = {
+    oldPassword: 'Old-Password1!',
+    newPassword: 'New-Password2!',
+    confirmNewPassword: 'New-Password2!',
+  }
+  const errorsWith = (patch: Partial<ChangePasswordForm>) => validatePasswordChange({ ...validChange, ...patch })
+
+  it('accepts a valid change with a different password', () => {
+    expect(validatePasswordChange(validChange)).toEqual({})
+  })
+
+  it('requires all fields and matching confirmation', () => {
+    expect(validatePasswordChange({ oldPassword: '', newPassword: '', confirmNewPassword: '' })).toEqual({
+      oldPassword: 'Current password is required.',
+      newPassword: 'New password is required.',
+      confirmNewPassword: 'Please confirm your new password.',
+    })
+    expect(errorsWith({ confirmNewPassword: 'Other-password1!' }).confirmNewPassword).toBe('Passwords do not match.')
+  })
+
+  it('rejects reusing the current password and invalid new-password characters', () => {
+    expect(
+      validatePasswordChange({
+        oldPassword: 'Same-Password1!',
+        newPassword: 'Same-Password1!',
+        confirmNewPassword: 'Same-Password1!',
+      }).newPassword,
+    ).toBe('New password must differ from the current password.')
+    expect(errorsWith({ newPassword: 'Line\nbreak123!x', confirmNewPassword: 'Line\nbreak123!x' }).newPassword).toBe(
+      'Password cannot contain line breaks or control characters.',
+    )
+  })
+
+  it('enforces the 255-character maximum', () => {
+    expect(errorsWith({ oldPassword: 'x'.repeat(256) }).oldPassword).toBe('Password must be 255 characters or fewer.')
+    expect(
+      errorsWith({ newPassword: `Aa1!${'x'.repeat(252)}`, confirmNewPassword: `Aa1!${'x'.repeat(252)}` }).newPassword,
+    ).toBe('Password must be 255 characters or fewer.')
   })
 })

@@ -1,13 +1,9 @@
 import { Navigate, Outlet } from 'react-router'
-import { token } from '../api/client'
+import { decode, token } from '../api/client'
 
 const expired = (jwt: string) => {
-  try {
-    const { exp } = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
-    return typeof exp !== 'number' || exp * 1000 <= Date.now()
-  } catch {
-    return true
-  }
+  const claims = decode(jwt)
+  return !claims || typeof claims.exp !== 'number' || claims.exp * 1000 <= Date.now()
 }
 
 export default function RequireAuth() {

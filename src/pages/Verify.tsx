@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { confirm, isFlow, type Flow } from '../api/auth'
 import AuthLayout from '../components/AuthLayout'
@@ -28,9 +28,13 @@ const COPY: Record<Flow, { lead: string; word: string; text: string; done?: stri
 export default function Verify() {
   const { flow, token: code } = useParams()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const verify = useMutation({
     mutationFn: () => confirm(flow as Flow, code!),
-    onSuccess: (signedIn) => signedIn && navigate('/dashboard', { replace: true }),
+    onSuccess: (signedIn) => {
+      if (signedIn) navigate('/dashboard', { replace: true })
+      else if (flow === 'change-email') void queryClient.invalidateQueries({ queryKey: ['user'] })
+    },
   })
 
   if (!isFlow(flow) || !code) return <Navigate to="/" replace />

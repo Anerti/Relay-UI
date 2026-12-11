@@ -129,7 +129,10 @@ const AVATAR = { sm: 'size-9 text-sm', md: 'size-10 text-base', lg: 'size-16 tex
 
 export function Avatar({ name, size = 'md' }: { name: string; size?: keyof typeof AVATAR }) {
   return (
-    <span aria-hidden className={`grid shrink-0 place-items-center rounded-full border border-gold/50 bg-stone-900 font-bold tracking-wide text-gold shadow-[inset_0_0_0_3px_var(--color-stone-950)] ${AVATAR[size]}`}>
+    <span
+      aria-hidden
+      className={`grid shrink-0 place-items-center rounded-full border border-gold/50 bg-stone-900 font-bold tracking-wide text-gold shadow-[inset_0_0_0_3px_var(--color-stone-950)] ${AVATAR[size]}`}
+    >
       {initials(name)}
     </span>
   )

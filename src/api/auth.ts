@@ -1,9 +1,5 @@
-import { api, token } from './client'
+import { api, token, unreachable } from './client'
 import type { components } from './schema'
-
-const unreachable = () => {
-  throw new Error('Cannot reach the server. Try again.')
-}
 
 export const FLOWS = ['register', 'login', 'unlock-account', 'change-email'] as const
 export type Flow = (typeof FLOWS)[number]
@@ -46,6 +42,19 @@ export async function unlockAccount(email: string) {
   const { data, error, response } = await api.POST('/auth/unlock', { body }).catch(unreachable)
   if (!response.ok) throw new Error(error?.message || 'Could not request an unlock link. Try again.')
   return data?.message || LINK_SENT
+}
+
+export async function changeEmail(newEmail: string, password: string) {
+  const body = { newEmail: newEmail.trim().toLowerCase(), password }
+  const { data, error, response } = await api.POST('/auth/change-email', { body }).catch(unreachable)
+  if (!response.ok) throw new Error(error?.message || 'Could not request an email change. Try again.')
+  return data?.message || 'A verification link has been sent to your new email address'
+}
+
+export async function changePassword(body: components['schemas']['ChangePasswordInput']) {
+  const { data, error, response } = await api.POST('/auth/change-password', { body }).catch(unreachable)
+  if (!response.ok) throw new Error(error?.message || 'Could not change your password. Try again.')
+  return data?.message || 'Password changed successfully'
 }
 
 function postConfirmation(flow: Flow, code: string) {
