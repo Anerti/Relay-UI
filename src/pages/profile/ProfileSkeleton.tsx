@@ -4,11 +4,10 @@ export default function ProfileSkeleton() {
   return (
     <div aria-busy="true" className="mx-auto flex w-full max-w-3xl flex-col gap-5 motion-safe:animate-pulse">
       <span className="sr-only">Loading your profile…</span>
-      <div className="flex items-center gap-4 border-b border-stone-800 pb-4">
+      <div className="flex items-center gap-4 border-y border-stone-800 py-4">
         <div className="size-16 rounded-full bg-stone-800" />
         <div className="flex-1 space-y-2">
-          <div className="h-3 w-24 bg-stone-800" />
-          <div className="h-6 w-56 bg-stone-800" />
+          <div className="h-5 w-56 max-w-full bg-stone-800" />
           <div className="h-3 w-72 max-w-full bg-stone-800" />
         </div>
         <div className="h-8 w-20 bg-stone-800" />

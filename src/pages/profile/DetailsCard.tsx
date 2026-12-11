@@ -4,11 +4,10 @@ import { updateUser } from '../../api/users'
 import Field from '../../components/Field'
 import FormError from '../../components/FormError'
 import { validateIdentity } from '../registerRules'
+import { formatDate } from './dates'
 import ProfileButton from './ProfileButton'
 import ProfileCard from './ProfileCard'
 import type { ProfileUser } from './types'
-
-const formatDate = (iso: string) => new Date(iso).toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric' })
 
 export default function DetailsCard({ user, onDirtyChange }: { user: ProfileUser; onDirtyChange: (dirty: boolean) => void }) {
   const queryClient = useQueryClient()
@@ -73,16 +72,7 @@ export default function DetailsCard({ user, onDirtyChange }: { user: ProfileUser
   )
 
   return (
-    <ProfileCard
-      title="Identity"
-      section="details"
-      meta={
-        <div className="text-right text-xs text-stone-500">
-          <span className="block tracking-[0.08em]">Member since</span>
-          <strong className="mt-0.5 block text-sm font-normal text-stone-300">{formatDate(user.createdAt)}</strong>
-        </div>
-      }
-    >
+    <ProfileCard title="Identity" section="details">
       <form ref={formRef} noValidate onSubmit={submit}>
         <div className="space-y-4">
           {field('username')}

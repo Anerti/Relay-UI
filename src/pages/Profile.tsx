@@ -3,39 +3,17 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useBeforeUnload, useBlocker, useParams } from 'react-router'
 import { currentUserId } from '../api/client'
 import { getUser } from '../api/users'
-import { Avatar, focusRing, heading } from '../components/DashShell'
+import { focusRing, heading } from '../components/DashShell'
 import FormError from '../components/FormError'
 import { isProfileSection, PROFILE_SECTIONS, profilePath, type ProfileSection } from './profileSections'
 import DeleteCard from './profile/DeleteCard'
 import DetailsCard from './profile/DetailsCard'
 import EmailCard from './profile/EmailCard'
+import IdentityHeader from './profile/IdentityHeader'
 import LeaveDialog from './profile/LeaveDialog'
 import PasswordCard from './profile/PasswordCard'
 import ProfileButton from './profile/ProfileButton'
 import ProfileSkeleton from './profile/ProfileSkeleton'
-import type { ProfileUser } from './profile/types'
-
-const statusLabel = (status: ProfileUser['userStatus']) => status.charAt(0).toUpperCase() + status.slice(1)
-
-function StatusBadge({ status }: { status: ProfileUser['userStatus'] }) {
-  const tone =
-    status === 'active'
-      ? 'border-teal-500/40 bg-teal-500/10 text-teal-300'
-      : status === 'locked'
-        ? 'border-red-400/40 bg-red-400/10 text-red-300'
-        : 'border-stone-700 bg-stone-950/70 text-stone-400'
-  const dot = status === 'active' ? 'bg-teal-400' : status === 'locked' ? 'bg-red-400' : 'bg-stone-500'
-
-  return (
-    <span
-      aria-label={`Account status: ${status}`}
-      className={`inline-flex min-h-8 items-center gap-2 border px-3 py-1 text-xs tracking-[0.12em] uppercase ${tone}`}
-    >
-      <span aria-hidden className={`size-1.5 rounded-full ${dot}`} />
-      {statusLabel(status)}
-    </span>
-  )
-}
 
 export default function Profile() {
   const { sub } = useParams()
@@ -98,19 +76,7 @@ export default function Profile() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 sm:gap-5">
-      <header className="flex items-center gap-4 border-b border-stone-800 pb-3">
-        <Avatar name={`${user.firstName} ${user.lastName}`} size="lg" title="Avatar shows your initials" />
-        <div className="min-w-0 flex-1">
-          <p className="font-title text-[0.65rem] tracking-[0.2em] text-stone-400 uppercase">Account</p>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold italic">Profile &amp; security</h1>
-            <StatusBadge status={user.userStatus} />
-          </div>
-          <p className="mt-1 break-words text-sm text-stone-400">
-            {user.firstName} {user.lastName} · @{user.username} · {user.email}
-          </p>
-        </div>
-      </header>
+      <IdentityHeader user={user} />
 
       <nav aria-label="Profile sections" className="mt-2 w-full">
         <ul className={`flex w-full items-end gap-1 ${heading}`}>
