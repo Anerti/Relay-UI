@@ -5,6 +5,8 @@ let signIn: typeof import('../src/api/auth').signIn
 let register: typeof import('../src/api/auth').register
 let resendLink: typeof import('../src/api/auth').resendLink
 let unlockAccount: typeof import('../src/api/auth').unlockAccount
+let changeEmail: typeof import('../src/api/auth').changeEmail
+let changePassword: typeof import('../src/api/auth').changePassword
 let confirm: typeof import('../src/api/auth').confirm
 const stored = new Map<string, string>()
 
@@ -16,7 +18,7 @@ beforeAll(async () => {
     setItem: (key: string, value: string) => stored.set(key, value),
     removeItem: (key: string) => stored.delete(key),
   })
-  ;({ signIn, register, resendLink, unlockAccount, confirm } = await import('../src/api/auth'))
+  ;({ signIn, register, resendLink, unlockAccount, changeEmail, changePassword, confirm } = await import('../src/api/auth'))
 })
 beforeEach(() => {
   fetchMock.mockReset()
@@ -193,6 +195,64 @@ describe('unlockAccount', () => {
   it('falls back to a sent message on an accepted empty body', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 202 }))
     await expect(unlockAccount('jdoe@example.com')).resolves.toBe('A verification link has been sent to your email.')
+  })
+})
+
+describe('changeEmail', () => {
+  it('normalizes the new email and preserves the current password', async () => {
+    fetchMock.mockResolvedValue(json(202, { message: 'A verification link has been sent to your new email address' }))
+    await expect(changeEmail(' New@Example.com ', ' Current Password ')).resolves.toBe(
+      'A verification link has been sent to your new email address',
+    )
+    const [req] = fetchMock.mock.calls[0]
+    expect(req.method).toBe('POST')
+    expect(req.url).toBe('http://api.test/auth/change-email')
+    expect(await req.json()).toEqual({ newEmail: 'new@example.com', password: ' Current Password ' })
+  })
+
+  it('shows the server message for a failed password check', async () => {
+    fetchMock.mockResolvedValue(json(401, { message: 'Invalid credentials' }))
+    await expect(changeEmail('new@example.com', 'wrong')).rejects.toThrow('Invalid credentials')
+  })
+
+  it('falls back for an empty error body and a network failure', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }))
+    await expect(changeEmail('new@example.com', 'pw')).rejects.toThrow('Could not request an email change. Try again.')
+    fetchMock.mockImplementationOnce(async () => {
+      throw new TypeError('fetch failed')
+    })
+    await expect(changeEmail('new@example.com', 'pw')).rejects.toThrow('Cannot reach the server. Try again.')
+  })
+})
+
+describe('changePassword', () => {
+  const body = {
+    oldPassword: ' current password ',
+    newPassword: 'New-Secure-Password1!',
+    confirmNewPassword: 'New-Secure-Password1!',
+  }
+
+  it('posts the password fields unchanged and returns the server message', async () => {
+    fetchMock.mockResolvedValue(json(200, { message: 'Password changed successfully' }))
+    await expect(changePassword(body)).resolves.toBe('Password changed successfully')
+    const [req] = fetchMock.mock.calls[0]
+    expect(req.method).toBe('POST')
+    expect(req.url).toBe('http://api.test/auth/change-password')
+    expect(await req.json()).toEqual(body)
+  })
+
+  it('shows the server message for validation failures', async () => {
+    fetchMock.mockResolvedValue(json(422, { message: 'New password must differ from oldPassword' }))
+    await expect(changePassword(body)).rejects.toThrow('New password must differ from oldPassword')
+  })
+
+  it('falls back for an empty error body and a network failure', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }))
+    await expect(changePassword(body)).rejects.toThrow('Could not change your password. Try again.')
+    fetchMock.mockImplementationOnce(async () => {
+      throw new TypeError('fetch failed')
+    })
+    await expect(changePassword(body)).rejects.toThrow('Cannot reach the server. Try again.')
   })
 })
 

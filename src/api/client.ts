@@ -10,6 +10,34 @@ export const token = {
   clear: () => sessionStorage.removeItem(TOKEN_KEY),
 }
 
+export type Claims = { sub?: unknown; exp?: unknown }
+
+export function decode(jwt: string): Claims | null {
+  try {
+    return JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+  } catch {
+    return null
+  }
+}
+
+export function currentUserId() {
+  const jwt = token.get()
+  const sub = jwt ? decode(jwt)?.sub : null
+  return typeof sub === 'string' ? sub : null
+}
+
+async function isWrongCurrentPassword(request: Request, response: Response) {
+  const path = new URL(request.url).pathname
+  if (!path.endsWith('/auth/change-email') && !path.endsWith('/auth/change-password')) return false
+
+  try {
+    const body: unknown = await response.clone().json()
+    return typeof body === 'object' && body !== null && 'message' in body && body.message === 'Invalid credentials'
+  } catch {
+    return false
+  }
+}
+
 export const api = createClient<paths>({ baseUrl: import.meta.env.VITE_API_URL })
 
 api.use({
@@ -18,8 +46,8 @@ api.use({
     if (jwt) request.headers.set('Authorization', `Bearer ${jwt}`)
     return request
   },
-  onResponse({ response }) {
-    if (response.status === 401) token.clear()
+  async onResponse({ request, response }) {
+    if (response.status === 401 && !(await isWrongCurrentPassword(request, response))) token.clear()
     return response
   },
 })

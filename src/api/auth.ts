@@ -48,6 +48,19 @@ export async function unlockAccount(email: string) {
   return data?.message || LINK_SENT
 }
 
+export async function changeEmail(newEmail: string, password: string) {
+  const body = { newEmail: newEmail.trim().toLowerCase(), password }
+  const { data, error, response } = await api.POST('/auth/change-email', { body }).catch(unreachable)
+  if (!response.ok) throw new Error(error?.message || 'Could not request an email change. Try again.')
+  return data?.message || 'A verification link has been sent to your new email address'
+}
+
+export async function changePassword(body: components['schemas']['ChangePasswordInput']) {
+  const { data, error, response } = await api.POST('/auth/change-password', { body }).catch(unreachable)
+  if (!response.ok) throw new Error(error?.message || 'Could not change your password. Try again.')
+  return data?.message || 'Password changed successfully'
+}
+
 function postConfirmation(flow: Flow, code: string) {
   const params = { params: { path: { token: code } } }
   switch (flow) {

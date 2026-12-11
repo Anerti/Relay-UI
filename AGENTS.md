@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Relay-UI is the web client for the Relay API (`../../IdeaProjects/Relay`, a Spring Boot app with its own `AGENTS.md`). The auth pages are connected to the API: landing, registration, sign-in, emailed-link confirmation and the route guard, plus the wildcard 404 and the root error page. The dashboard (messages, AI conversations, users, security, profile) still runs on mock data from `src/pages/dashboardData.ts` and calls no endpoint yet.
+Relay-UI is the web client for the Relay API (`../../IdeaProjects/Relay`, a Spring Boot app with its own `AGENTS.md`). The auth pages are connected to the API: landing, registration, sign-in, emailed-link confirmation and the route guard, plus the wildcard 404 and the root error page. The dashboard (messages, AI conversations, users, security) still runs on mock data from `src/pages/dashboardData.ts`; the profile is wired to the API (`GET`, `PATCH` and `DELETE /users/{userId}`).
 
 ## Stack
 
@@ -33,12 +33,13 @@ Run test, lint and build before calling a change done. The build type-checks `te
 | `main.tsx` | Router and `QueryClient`. Routes: `/`, `/register`, `/login`, `/verify/:flow/:token`, `/dashboard/:view?/:sub?/:id?` behind `RequireAuth`, and `*` for the 404, all under a root `errorElement` (`RouteError`) |
 | `api/client.ts` | The openapi-fetch `api` client and the `token` store (`sessionStorage` key `relay.token`). Middleware sends `Authorization: Bearer` and clears the token on any 401 |
 | `api/auth.ts` | `signIn`, `register` and `confirm(flow, code)` for the four emailed-link flows (`FLOWS`, `isFlow`) |
+| `api/users.ts` | `getUser`, `updateUser` and `deleteAccount`, the profile's calls |
 | `api/schema.d.ts` | Generated. Never edit it by hand |
 | `components/` | Shared UI: `SiteHeader` (wordmark, `ApiStatus`), `AuthLayout` (statue, header, borders), `LaurelAction`, `ErrorActions`, `Field`, `FormError`, `Sent`, `Laurel`, `GreekBorder`/`Meander` + `useMeanderLamp`, `StatueField` (canvas dot statue) + `athenaPoses`, `RequireAuth`, `DashShell` (dashboard nav plus shared bits: `focusRing`, `heading`, `Avatar`, `AiTag`, `SeverityMark`, `When`, `Composer`), `WorldMap` + `worldLand` |
-| `pages/` | Route components (`Landing`, `Register`, `Login`, `Verify`, `Dashboard`, `Security`) and the error page (`ErrorPage` with `RouteError`), plus their pure logic modules: `registerRules.ts` (client validation mirroring the backend), `clearOnEdit.ts`, `dashboardData.ts` (mock data typed from the schema, plus formatting and aggregation helpers), `errorCopy.ts` (copy and action for a status), `errorStatus.ts` (a route error response or a client failure) |
+| `pages/` | Route components (`Landing`, `Register`, `Login`, `Verify`, `Dashboard`, `Security`, `Profile`) and the error page (`ErrorPage` with `RouteError`), plus their pure logic modules: `registerRules.ts` (client validation mirroring the backend, including the shared `validateIdentity`), `clearOnEdit.ts`, `dashboardData.ts` (mock data typed from the schema, plus formatting and aggregation helpers), `errorCopy.ts` (copy and action for a status), `errorStatus.ts` (a route error response or a client failure). `profile/` holds the profile page's cards and their shared shell: `ProfileCard`, `ProfileButton`, `DetailsCard`, `EmailCard`, `PasswordCard`, `DeleteCard`, `LeaveDialog`, `ProfileSkeleton` |
 | `assets/` | Athena statue poses (`athena*.webp`), fonts (`greek-freak.ttf`, `diamond-mask.ttf`) |
 | `index.css` | Fonts, `@theme` tokens, and the meander, laurel and `.select` styles |
-| `test/` | Vitest suites, one per module (`auth`, `registerRules`, `dashboardData`, `requireAuth`, `clearOnEdit`, `errorCopy`, `errorStatus`) |
+| `test/` | Vitest suites, one per module (`auth`, `users`, `client`, `registerRules`, `dashboardData`, `requireAuth`, `clearOnEdit`, `errorCopy`, `errorStatus`) |
 
 ## Conventions
 
