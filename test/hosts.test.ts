@@ -2,9 +2,13 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const fetchMock = vi.fn<(req: Request) => Promise<Response>>()
 let getEventLog: typeof import('../src/api/hosts').getEventLog
+let hostLogKey: typeof import('../src/api/hosts').hostLogKey
+let hostLogsKey: typeof import('../src/api/hosts').hostLogsKey
 let hostsQuery: typeof import('../src/api/hosts').hostsQuery
 let listEventLogs: typeof import('../src/api/hosts').listEventLogs
 let listHosts: typeof import('../src/api/hosts').listHosts
+let logKey: typeof import('../src/api/hosts').logKey
+let logsKey: typeof import('../src/api/hosts').logsKey
 let updateHostStatus: typeof import('../src/api/hosts').updateHostStatus
 const stored = new Map<string, string>()
 
@@ -16,7 +20,7 @@ beforeAll(async () => {
     setItem: (key: string, value: string) => stored.set(key, value),
     removeItem: (key: string) => stored.delete(key),
   })
-  ;({ getEventLog, hostsQuery, listEventLogs, listHosts, updateHostStatus } = await import('../src/api/hosts'))
+  ;({ getEventLog, hostLogKey, hostLogsKey, hostsQuery, listEventLogs, listHosts, logKey, logsKey, updateHostStatus } = await import('../src/api/hosts'))
 })
 
 beforeEach(() => {
@@ -71,6 +75,16 @@ describe('listHosts', () => {
       throw new TypeError('fetch failed')
     })
     await expect(listHosts('u1')).rejects.toThrow('Cannot reach the server. Try again.')
+  })
+})
+
+describe('query keys', () => {
+  it('shares the log prefixes for invalidation and spells out the paging', () => {
+    expect(logsKey('u1')).toEqual(['logs', 'u1'])
+    expect(hostLogsKey('u1', 'h1', { page: 2 })).toEqual(['logs', 'u1', 'h1', 'desc', 2, 20])
+    expect(hostLogsKey('u1', 'h1', { order: 'asc', page: 1, size: 5 })).toEqual(['logs', 'u1', 'h1', 'asc', 1, 5])
+    expect(logKey('u1')).toEqual(['log', 'u1'])
+    expect(hostLogKey('u1', 'h1', 'l1')).toEqual(['log', 'u1', 'h1', 'l1'])
   })
 })
 

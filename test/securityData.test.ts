@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentHost, lastPage, newestHost, paged, sortedHosts, verdict, type Host } from '../src/pages/securityData'
+import { currentHost, defaultHost, lastPage, newestHost, paged, sortedHosts, verdict, type Host } from '../src/pages/securityData'
 
 const host = (id: string, lastSeenAt: string, status: Host['status'] = 'authorized'): Host => ({
   id,
@@ -41,10 +41,24 @@ describe('currentHost', () => {
     expect(currentHost(hosts, '::ffff:203.0.113.42')?.id).toBe('a')
   })
 
+  it('has no current host without a matching address', () => {
+    const hosts = [host('a', '2026-07-20T12:00:00Z'), host('b', '2026-07-20T14:00:00Z')]
+    expect(currentHost(hosts, '10.0.0.9')).toBeUndefined()
+    expect(currentHost(hosts)).toBeUndefined()
+  })
+})
+
+describe('defaultHost', () => {
+  it('prefers the host used for the request', () => {
+    const hosts = [host('a', '2026-07-20T12:00:00Z'), host('b', '2026-07-20T14:00:00Z')]
+    expect(defaultHost(hosts, 'a')?.id).toBe('a')
+  })
+
   it('falls back to the newest host without a matching address', () => {
     const hosts = [host('a', '2026-07-20T12:00:00Z'), host('b', '2026-07-20T14:00:00Z')]
-    expect(currentHost(hosts, '10.0.0.9')?.id).toBe('b')
-    expect(currentHost(hosts)?.id).toBe('b')
+    expect(defaultHost(hosts, '10.0.0.9')?.id).toBe('b')
+    expect(defaultHost(hosts)?.id).toBe('b')
+    expect(defaultHost([])).toBeUndefined()
   })
 })
 

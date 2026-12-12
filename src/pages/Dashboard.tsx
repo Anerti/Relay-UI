@@ -3,24 +3,13 @@ import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject }
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { currentUserId } from '../api/client'
 import { hostsQuery } from '../api/hosts'
+import type { S } from '../api/types'
 import DashShell, { AiTag, Avatar, Composer, focusRing, heading, SeverityMark, When } from '../components/DashShell'
+import { CONVERSATION_MESSAGES, CONVERSATIONS, ME, MESSAGES, MOCK_AI_REPLY, PEOPLE, threads, USERS } from './dashboardData'
+import { ago, dayLabel, newer } from './format'
 import Profile from './Profile'
 import { isProfileSection } from './profileSections'
 import Security from './Security'
-import {
-  ago,
-  CONVERSATION_MESSAGES,
-  CONVERSATIONS,
-  dayLabel,
-  ME,
-  MESSAGES,
-  MOCK_AI_REPLY,
-  newer,
-  PEOPLE,
-  threads,
-  USERS,
-  type S,
-} from './dashboardData'
 
 const SUGGESTIONS = ['Who is waiting on my reply?', 'Summarize my week', 'Any suspicious sign-ins?']
 const THINK_MS = 900

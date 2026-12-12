@@ -1,4 +1,5 @@
-import { plural, type S } from './dashboardData'
+import type { S } from '../api/types'
+import { plural } from './format'
 
 export type Host = S['Host']
 
@@ -28,12 +29,13 @@ const ipKey = (value: string) => {
 }
 
 export function currentHost(hosts: Host[], ipAddress?: string | null) {
-  if (ipAddress) {
-    const wanted = ipKey(ipAddress)
-    const found = hosts.find((h) => ipKey(h.ipAddress) === wanted)
-    if (found) return found
-  }
-  return newestHost(hosts)
+  if (!ipAddress) return undefined
+  const wanted = ipKey(ipAddress)
+  return hosts.find((h) => ipKey(h.ipAddress) === wanted)
+}
+
+export function defaultHost(hosts: Host[], ipAddress?: string | null) {
+  return currentHost(hosts, ipAddress) ?? newestHost(hosts)
 }
 
 export function sortedHosts(hosts: Host[], asc = false) {

@@ -1,6 +1,6 @@
-import type { S } from '../pages/dashboardData'
+import type { components } from '../api/schema'
 
-type Severity = S['EventLogSeverity']
+type Severity = components['schemas']['EventLogSeverity']
 
 export const severityMark: Record<Severity, string> = {
   info: 'border border-stone-500',
