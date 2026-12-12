@@ -1,7 +1,9 @@
 import { useId, useState, type ReactNode, type RefObject } from 'react'
 import { Link, NavLink } from 'react-router'
+import type { S } from '../api/types'
 import statueUrl from '../assets/athena.webp'
-import { ago, initials, plural, type S } from '../pages/dashboardData'
+import { ago, initials, plural } from '../pages/format'
+import { severityMark } from './severity'
 import ApiStatus from './ApiStatus'
 import GreekBorder from './GreekBorder'
 import Meander from './Meander'
@@ -65,10 +67,10 @@ type ShellProps = {
   children: ReactNode
   statueSlot?: RefObject<HTMLElement | null>
   statueKey?: string
-  alerts?: number
+  flagged?: number
 }
 
-export default function DashShell({ children, statueSlot, statueKey, alerts = 0 }: ShellProps) {
+export default function DashShell({ children, statueSlot, statueKey, flagged = 0 }: ShellProps) {
 
   return (
     <div className="relative isolate flex h-svh flex-col overflow-hidden bg-stone-950 font-serif text-stone-100">
@@ -85,7 +87,7 @@ export default function DashShell({ children, statueSlot, statueKey, alerts = 0 
                 <NavLink
                   to={to}
                   end={to === '/dashboard'}
-                  aria-label={label === 'Security' && alerts > 0 ? `${label}, ${plural(alerts, 'alert')}` : label}
+                  aria-label={label === 'Security' && flagged > 0 ? `${label}, ${plural(flagged, 'banned host')}` : label}
                   title={label}
                   className={({ isActive }) =>
                     `relative flex border-b-2 px-2.5 py-2 transition-colors ${focusRing} ${
@@ -96,9 +98,9 @@ export default function DashShell({ children, statueSlot, statueKey, alerts = 0 
                   <svg viewBox="0 0 24 24" className="size-6 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden>
                     {icon}
                   </svg>
-                  {label === 'Security' && alerts > 0 && (
+                  {label === 'Security' && flagged > 0 && (
                     <span aria-hidden className="absolute top-0 right-0 min-w-3.5 bg-orange-400 px-0.5 text-center text-[0.625rem] leading-3.5 font-bold text-stone-950">
-                      {alerts}
+                      {flagged}
                     </span>
                   )}
                 </NavLink>
@@ -142,16 +144,8 @@ export function AiTag() {
   return <span className="border border-gold/50 px-1.5 text-xs tracking-[0.15em] text-gold uppercase">AI</span>
 }
 
-const SEVERITY_MARK = {
-  info: 'border border-stone-500',
-  low: 'bg-teal-600',
-  medium: 'bg-gold',
-  high: 'bg-orange-400',
-  critical: 'bg-red-400',
-}
-
 export function SeverityMark({ severity }: { severity: S['EventLogSeverity'] }) {
-  return <span aria-hidden className={`inline-block size-1.5 shrink-0 rotate-45 ${SEVERITY_MARK[severity]}`} />
+  return <span aria-hidden className={`inline-block size-1.5 shrink-0 rotate-45 ${severityMark[severity]}`} />
 }
 
 type ComposerProps = {

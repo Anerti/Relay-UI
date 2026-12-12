@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import type { S } from '../pages/dashboardData'
+import type { S } from '../api/types'
 import { LAND, LAND_CELL, LAND_TOP } from './worldLand'
 
 const W = LAND[0].length

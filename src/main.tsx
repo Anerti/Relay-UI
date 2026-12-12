@@ -20,7 +20,7 @@ const router = createBrowserRouter([
       { path: '/register', element: <Register /> },
       { path: '/login', element: <Login /> },
       { path: '/verify/:flow/:token', element: <Verify /> },
-      { element: <RequireAuth />, children: [{ path: '/dashboard/:view?/:sub?/:id?', element: <Dashboard /> }] },
+      { element: <RequireAuth />, children: [{ path: '/dashboard/:view?/:sub?/:id?/:log?', element: <Dashboard /> }] },
       { path: '*', element: <ErrorPage code={404} /> },
     ],
   },

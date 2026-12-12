@@ -1,27 +1,15 @@
+import { useQuery } from '@tanstack/react-query'
 import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { currentUserId } from '../api/client'
+import { hostsQuery } from '../api/hosts'
+import type { S } from '../api/types'
 import DashShell, { AiTag, Avatar, Composer, focusRing, heading, SeverityMark, When } from '../components/DashShell'
+import { CONVERSATION_MESSAGES, CONVERSATIONS, ME, MESSAGES, MOCK_AI_REPLY, PEOPLE, threads, USERS } from './dashboardData'
+import { ago, dayLabel, newer } from './format'
 import Profile from './Profile'
 import { isProfileSection } from './profileSections'
 import Security from './Security'
-import {
-  ago,
-  CONVERSATION_MESSAGES,
-  CONVERSATIONS,
-  CURRENT_HOST,
-  dayLabel,
-  EVENTS,
-  HOSTS,
-  ME,
-  MESSAGES,
-  MOCK_AI_REPLY,
-  newer,
-  PEOPLE,
-  summary,
-  threads,
-  USERS,
-  type S,
-} from './dashboardData'
 
 const SUGGESTIONS = ['Who is waiting on my reply?', 'Summarize my week', 'Any suspicious sign-ins?']
 const THINK_MS = 900
@@ -147,17 +135,18 @@ function Users() {
 }
 
 export default function Dashboard() {
-  const { view, sub, id } = useParams()
+  const { view, sub, id, log } = useParams()
   const [params, setParams] = useSearchParams()
   const [messages, setMessages] = useState(MESSAGES)
   const [convs, setConvs] = useState(CONVERSATIONS)
   const [turns, setTurns] = useState(CONVERSATION_MESSAGES)
-  const [hosts, setHosts] = useState(HOSTS)
-  const [events, setEvents] = useState(EVENTS)
   const [writing, setWriting] = useState<Record<string, boolean>>({})
   const [queries, setQueries] = useState({ dm: '', ai: '' })
   const slot = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
+  const userId = currentUserId()
+  const hosts = useQuery(hostsQuery(userId))
+  const banned = hosts.data?.data.filter((h) => h.status === 'banned').length ?? 0
 
   const isAi = view === 'ai'
   const dm = params.get('dm')
@@ -207,16 +196,6 @@ export default function Dashboard() {
       setConvs((c) => c.map((x) => (x.id === id ? { ...x, updatedAt: agent.createdAt } : x)))
       busy(`ai:${id}`, false)
     }, THINK_MS)
-  }
-
-  function toggleHost(hostId: string) {
-    const host = hosts.find((h) => h.id === hostId)!
-    const status = host.status === 'banned' ? 'authorized' : 'banned'
-    setHosts((hs) => hs.map((h) => (h.id === hostId ? { ...h, status, updatedAt: now() } : h)))
-    setEvents((es) => [
-      { id: `local-${Date.now()}`, hostId: CURRENT_HOST, userAgent: navigator.userAgent, severity: 'info', description: `[HOST]: Host ${host.ipAddress} ${status}`, createdAt: now() },
-      ...es,
-    ])
   }
 
   const back = (
@@ -350,22 +329,21 @@ export default function Dashboard() {
     )
   }
 
-  const { openAlerts } = summary(hosts, events)
   if (view && !['security', 'profile', 'users', 'ai'].includes(view)) return <Navigate to="/dashboard" replace />
   if (view === 'profile' && sub && !isProfileSection(sub)) return <Navigate to="/dashboard/profile" replace />
-  if ((sub && view !== 'security' && view !== 'profile' && !isAi) || (id && view !== 'security'))
+  if ((sub && view !== 'security' && view !== 'profile' && !isAi) || (id && view !== 'security') || (log && (view !== 'security' || sub !== 'activity')))
     return <Navigate to={`/dashboard/${view ?? ''}`} replace />
   if (view && !isAi)
     return (
-      <DashShell statueSlot={slot} statueKey="page" alerts={openAlerts}>
+      <DashShell statueSlot={slot} statueKey="page" flagged={banned}>
         <StatuePage slot={slot}>
-          {view === 'security' ? <Security sub={sub} id={id} hosts={hosts} events={events} onToggle={toggleHost} /> : view === 'users' ? <Users /> : <Profile />}
+          {view === 'security' ? <Security sub={sub} id={id} log={log} /> : view === 'users' ? <Users /> : <Profile />}
         </StatuePage>
       </DashShell>
     )
 
   return (
-    <DashShell statueSlot={slot} statueKey={sel ? 'thread' : `${view ?? 'messages'}-home`} alerts={openAlerts}>
+    <DashShell statueSlot={slot} statueKey={sel ? 'thread' : `${view ?? 'messages'}-home`} flagged={banned}>
       <main
         className={`relative grid min-h-0 w-full flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] pb-8 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-12 lg:px-16 ${about ? 'xl:grid-cols-[20rem_minmax(0,1fr)_18rem]' : ''}`}
       >
