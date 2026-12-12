@@ -23,6 +23,10 @@ input[type="password"] {
   --font-serif: "Gentium Book Plus", Georgia, serif;
   --color-gold: #b8902e;
   --color-online: #0f766e;
+  --color-severity-low: #4ade80;
+  --color-severity-medium: color-mix(in oklab, #facc15 85%, var(--color-gold));
+  --color-severity-high: color-mix(in oklab, #fb923c 85%, var(--color-gold));
+  --color-severity-critical: #f87171;
   --animate-enter: enter 0.35s ease-out both;
 
   @keyframes enter {

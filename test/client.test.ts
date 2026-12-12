@@ -5,6 +5,7 @@ const fetchMock = vi.fn<(req: Request) => Promise<Response>>()
 let api: typeof import('../src/api/client').api
 let decode: typeof import('../src/api/client').decode
 let currentUserId: typeof import('../src/api/client').currentUserId
+let currentUserIp: typeof import('../src/api/client').currentUserIp
 
 beforeAll(async () => {
   vi.stubEnv('VITE_API_URL', 'http://api.test')
@@ -14,7 +15,7 @@ beforeAll(async () => {
     setItem: (key: string, value: string) => stored.set(key, value),
     removeItem: (key: string) => stored.delete(key),
   })
-  ;({ api, decode, currentUserId } = await import('../src/api/client'))
+  ;({ api, decode, currentUserId, currentUserIp } = await import('../src/api/client'))
 })
 beforeEach(() => {
   stored.clear()
@@ -51,6 +52,22 @@ describe('currentUserId', () => {
     expect(currentUserId()).toBeNull()
     stored.set('relay.token', jwt({ sub: 42 }))
     expect(currentUserId()).toBeNull()
+  })
+})
+
+describe('currentUserIp', () => {
+  it('returns the address bound to the stored token', () => {
+    stored.set('relay.token', jwt({ sub: 'u1', ip_address: '203.0.113.42' }))
+    expect(currentUserIp()).toBe('203.0.113.42')
+  })
+
+  it('returns null without an address on the token', () => {
+    stored.set('relay.token', jwt({ sub: 'u1' }))
+    expect(currentUserIp()).toBeNull()
+    stored.set('relay.token', jwt({ ip_address: 42 }))
+    expect(currentUserIp()).toBeNull()
+    stored.delete('relay.token')
+    expect(currentUserIp()).toBeNull()
   })
 })
 

@@ -72,36 +72,7 @@ export const CONVERSATION_MESSAGES: Record<string, S['ConversationMessage'][]> =
   ],
 }
 
-const geo = (continent: string | null, countryCode: string | null, country: string | null, city: string | null, timezone: string | null, latitude: number | null, longitude: number | null, accuracyRadius: number | null, autonomousSystemNumber: number | null, autonomousSystemOrganization: string | null) =>
-  ({ continent, countryCode, country, city, timezone, latitude, longitude, accuracyRadius, autonomousSystemNumber, autonomousSystemOrganization })
-
-export const HOSTS: S['HostDetails'][] = [
-  { id: 'h1', ipAddress: '102.16.44.7', status: 'authorized', lastSeenAt: minsAgo(2), updatedAt: null, ...geo('Europe', 'PT', 'Portugal', 'Lisbon', 'Europe/Lisbon', 38.7167, -9.1333, 20, 3243, 'MEO - SERVICOS DE COMUNICACOES E MULTIMEDIA S.A.') },
-  { id: 'h2', ipAddress: '41.188.3.120', status: 'authorized', lastSeenAt: minsAgo(DAY * 3), updatedAt: null, ...geo('Europe', 'GR', 'Greece', 'Athens', 'Europe/Athens', 37.9838, 23.7275, 50, 1241, 'Forthnet') },
-  { id: 'h3', ipAddress: '185.220.101.4', status: 'banned', lastSeenAt: minsAgo(DAY * 6), updatedAt: minsAgo(DAY * 6), ...geo('Europe', 'DE', 'Germany', null, null, 51.2993, 9.491, 1000, 208294, null) },
-]
-export const CURRENT_HOST = HOSTS[0].id
-
-const UA = 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0'
-const PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'
-const event = (id: string, hostId: string, severity: S['EventLogSeverity'], description: string, mins: number, userAgent = UA) =>
-  ({ id, hostId, userAgent, severity, description, createdAt: minsAgo(mins) }) satisfies S['EventLog']
-
-export const EVENTS: S['EventLog'][] = [
-  event('e1', 'h1', 'info', '[CONVERSATION]: Conversations read', HOUR * 5),
-  event('e2', 'h1', 'info', '[MESSAGE]: Message sent to u-niko', HOUR * 5 + 3),
-  event('e3', 'h1', 'info', '[HOST]: Event logs read for 185.220.101.4', HOUR * 7),
-  event('e4', 'h2', 'info', '[PROFILE]: Profile data changed', DAY * 3, PHONE),
-  event('e5', 'h2', 'info', '[MESSAGE]: Conversation read with u-ines', DAY * 3 + 10, PHONE),
-  event('e6', 'h2', 'info', '[HOST]: Host 185.220.101.4 banned', DAY * 6 - 30, PHONE),
-  event('e7', 'h3', 'medium', '[PASSWORD]: Operation failed due to invalid credentials', DAY * 6 + 4, 'curl/8.9.1'),
-  event('e8', 'h3', 'medium', '[PASSWORD]: Operation failed due to invalid credentials', DAY * 6 + 9, 'curl/8.9.1'),
-  event('e9', 'h3', 'medium', '[MESSAGE]: Send failed due to locked account', DAY * 6 + 15, 'python-requests/2.32.3'),
-]
-
 export const MOCK_AI_REPLY = 'This is a placeholder reply: the dashboard is not connected to the backend yet.'
-export const SEVERITIES: S['EventLogSeverity'][] = ['info', 'low', 'medium', 'high', 'critical']
-export const isAlert = (e: S['EventLog']) => SEVERITIES.indexOf(e.severity) >= SEVERITIES.indexOf('medium')
 export const newer = (a: { createdAt: string }, b: { createdAt: string }) => b.createdAt.localeCompare(a.createdAt)
 
 export function threads(messages: S['Message'][], me = ME.id) {
@@ -127,7 +98,7 @@ export function ago(iso: string, now = Date.now()) {
 }
 
 export function splitEvent(description: string | null) {
-  const m = description?.match(/^\[(\w+)\]:\s*(.*)$/)
+  const m = description?.match(/^\[([^\]]+)\]:\s*(.*)$/)
   return m ? { area: m[1].toLowerCase(), text: m[2] } : { area: '', text: description ?? 'No description' }
 }
 
@@ -177,40 +148,4 @@ export function initials(name: string) {
   return words.length > 1 ? first(words[0]) + first(words.at(-1)!) : first(words[0])
 }
 
-export const WEEK = 7 * 86_400_000
-const rank = (s: S['EventLogSeverity']) => SEVERITIES.indexOf(s)
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-
-export type Incident = { key: string; hostId: string; area: string; text: string; severity: S['EventLogSeverity']; count: number; first: string; last: string }
-
-export function incidents(events: S['EventLog'][], now = Date.now()) {
-  const groups = new Map<string, Incident>()
-  for (const e of [...events].sort(newer)) {
-    if (!isAlert(e) || now - Date.parse(e.createdAt) > WEEK) continue
-    const key = `${e.hostId}|${e.description}`
-    const g = groups.get(key)
-    if (!g) groups.set(key, { key, hostId: e.hostId, ...splitEvent(e.description), severity: e.severity, count: 1, first: e.createdAt, last: e.createdAt })
-    else {
-      g.count++
-      g.first = e.createdAt
-      if (rank(e.severity) > rank(g.severity)) g.severity = e.severity
-    }
-  }
-  return [...groups.values()]
-}
-
-export function summary(hosts: S['Host'][], events: S['EventLog'][], now = Date.now()) {
-  const banned = new Set(hosts.filter((h) => h.status === 'banned').map((h) => h.id))
-  const recent = events.filter((e) => now - Date.parse(e.createdAt) <= WEEK)
-  const alerts = recent.filter(isAlert).length
-  const open = incidents(events, now).filter((i) => !banned.has(i.hostId))
-  const openAlerts = open.reduce((n, i) => n + i.count, 0)
-  const trusted = hosts.length - banned.size
-  const stats = { trusted, banned: banned.size, events: recent.length, alerts }
-  if (openAlerts) {
-    const from = new Set(open.map((i) => i.hostId)).size
-    return { tone: 'alert' as const, title: 'Something needs a look', line: `${plural(openAlerts, 'alert')} from ${plural(from, 'host')} that can still sign in.`, openAlerts, stats }
-  }
-  if (alerts) return { tone: 'calm' as const, title: 'Handled', line: `${plural(alerts, 'alert')} this week, all from banned hosts. Nothing to do.`, openAlerts, stats }
-  return { tone: 'calm' as const, title: 'All quiet', line: `${plural(trusted, 'trusted device')}, nothing unusual this week.`, openAlerts, stats }
-}
