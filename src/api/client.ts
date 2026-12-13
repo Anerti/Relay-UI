@@ -14,7 +14,7 @@ export const unreachable = (): never => {
   throw new Error('Cannot reach the server. Try again.')
 }
 
-export type Claims = { sub?: unknown; exp?: unknown; ip_address?: unknown }
+export type Claims = { sub?: unknown; exp?: unknown; ip_address?: unknown; role?: unknown }
 
 export function decode(jwt: string): Claims | null {
   try {
@@ -34,6 +34,12 @@ export function currentUserIp() {
   const jwt = token.get()
   const ip = jwt ? decode(jwt)?.ip_address : null
   return typeof ip === 'string' ? ip : null
+}
+
+export function currentUserRole() {
+  const jwt = token.get()
+  const role = jwt ? decode(jwt)?.role : null
+  return typeof role === 'string' ? role : null
 }
 
 async function isWrongCurrentPassword(request: Request, response: Response) {

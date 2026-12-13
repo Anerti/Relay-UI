@@ -4,6 +4,7 @@ const fetchMock = vi.fn<(req: Request) => Promise<Response>>()
 let getEventLog: typeof import('../src/api/hosts').getEventLog
 let hostLogKey: typeof import('../src/api/hosts').hostLogKey
 let hostLogsKey: typeof import('../src/api/hosts').hostLogsKey
+let hostsPageQuery: typeof import('../src/api/hosts').hostsPageQuery
 let hostsQuery: typeof import('../src/api/hosts').hostsQuery
 let listEventLogs: typeof import('../src/api/hosts').listEventLogs
 let listHosts: typeof import('../src/api/hosts').listHosts
@@ -20,7 +21,7 @@ beforeAll(async () => {
     setItem: (key: string, value: string) => stored.set(key, value),
     removeItem: (key: string) => stored.delete(key),
   })
-  ;({ getEventLog, hostLogKey, hostLogsKey, hostsQuery, listEventLogs, listHosts, logKey, logsKey, updateHostStatus } = await import('../src/api/hosts'))
+  ;({ getEventLog, hostLogKey, hostLogsKey, hostsPageQuery, hostsQuery, listEventLogs, listHosts, logKey, logsKey, updateHostStatus } = await import('../src/api/hosts'))
 })
 
 beforeEach(() => {
@@ -81,10 +82,26 @@ describe('listHosts', () => {
 describe('query keys', () => {
   it('shares the log prefixes for invalidation and spells out the paging', () => {
     expect(logsKey('u1')).toEqual(['logs', 'u1'])
-    expect(hostLogsKey('u1', 'h1', { page: 2 })).toEqual(['logs', 'u1', 'h1', 'desc', 2, 20])
+    expect(hostLogsKey('u1', 'h1', { page: 2 })).toEqual(['logs', 'u1', 'h1', 'desc', 2, null])
     expect(hostLogsKey('u1', 'h1', { order: 'asc', page: 1, size: 5 })).toEqual(['logs', 'u1', 'h1', 'asc', 1, 5])
     expect(logKey('u1')).toEqual(['log', 'u1'])
     expect(hostLogKey('u1', 'h1', 'l1')).toEqual(['log', 'u1', 'h1', 'l1'])
+  })
+})
+
+describe('hostsPageQuery', () => {
+  it('uses backend pagination defaults on the first page', async () => {
+    const query = hostsPageQuery('u1')
+    expect(query.queryKey).toEqual(['hosts', 'u1', 'page', 'desc', null, null])
+    expect(query.enabled).toBe(true)
+    fetchMock.mockResolvedValue(json(200, { data: [host], meta }))
+    await query.queryFn()
+    const [req] = fetchMock.mock.calls[0]
+    expect(req.url).toBe('http://api.test/users/u1/hosts')
+  })
+
+  it('stays disabled without an account', () => {
+    expect(hostsPageQuery(null).enabled).toBe(false)
   })
 })
 
@@ -150,6 +167,15 @@ describe('listEventLogs', () => {
     const [req] = fetchMock.mock.calls[0]
     expect(req.method).toBe('GET')
     expect(req.url).toBe('http://api.test/users/u1/hosts/h1/logs?order=desc&page=3&size=20')
+  })
+
+  it('leaves page and size unset to use backend defaults', async () => {
+    fetchMock.mockResolvedValue(json(200, { data: [log], meta }))
+    await listEventLogs('u1', 'h1', { order: 'desc' })
+    const [req] = fetchMock.mock.calls[0]
+    const url = new URL(req.url)
+    expect(url.searchParams.has('page')).toBe(false)
+    expect(url.searchParams.has('size')).toBe(false)
   })
 
   it('turns a null page into an empty list', async () => {

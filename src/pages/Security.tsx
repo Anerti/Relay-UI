@@ -19,7 +19,11 @@ type Props = { sub?: string; id?: string; log?: string }
 export default function Security({ sub, id, log }: Props) {
   const userId = currentUserId()
   const queryClient = useQueryClient()
-  const hosts = useQuery(hostsQuery(userId))
+  const isHostList = sub === 'hosts' && !id
+  const hosts = useQuery({
+    ...hostsQuery(userId),
+    enabled: !!userId && !isHostList,
+  })
   const toggle = useMutation({
     mutationFn: ({ host, status }: { host: Host; status: Host['status'] }) => updateHostStatus(userId!, host.id, status),
     onSuccess: () => {
@@ -38,6 +42,7 @@ export default function Security({ sub, id, log }: Props) {
 
   let body: ReactNode
   if (!userId) body = <p className="text-stone-400">Sign in again to view your security settings.</p>
+  else if (isHostList) body = <Hosts pendingId={pendingId} onToggle={onToggle} />
   else if (hosts.isPending) body = <p className="text-stone-500">Loading your hosts…</p>
   else if (hosts.isError)
     body = (
@@ -49,7 +54,6 @@ export default function Security({ sub, id, log }: Props) {
       </div>
     )
   else if (!sub) body = <Overview hosts={list} {...controls} />
-  else if (sub === 'hosts' && !id) body = <Hosts hosts={list} total={hosts.data.meta.total} {...controls} />
   else if (sub === 'activity' && !id) body = fallback ? <Activity key={fallback.id} host={fallback} hosts={list} current={current?.id} /> : <NoHosts />
   else if (sub === 'activity' && !log) {
     const host = list.find((h) => h.id === id)

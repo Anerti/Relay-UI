@@ -6,6 +6,7 @@ let api: typeof import('../src/api/client').api
 let decode: typeof import('../src/api/client').decode
 let currentUserId: typeof import('../src/api/client').currentUserId
 let currentUserIp: typeof import('../src/api/client').currentUserIp
+let currentUserRole: typeof import('../src/api/client').currentUserRole
 
 beforeAll(async () => {
   vi.stubEnv('VITE_API_URL', 'http://api.test')
@@ -15,7 +16,7 @@ beforeAll(async () => {
     setItem: (key: string, value: string) => stored.set(key, value),
     removeItem: (key: string) => stored.delete(key),
   })
-  ;({ api, decode, currentUserId, currentUserIp } = await import('../src/api/client'))
+  ;({ api, decode, currentUserId, currentUserIp, currentUserRole } = await import('../src/api/client'))
 })
 beforeEach(() => {
   stored.clear()
@@ -52,6 +53,17 @@ describe('currentUserId', () => {
     expect(currentUserId()).toBeNull()
     stored.set('relay.token', jwt({ sub: 42 }))
     expect(currentUserId()).toBeNull()
+  })
+})
+
+describe('currentUserRole', () => {
+  it('returns the role of the stored token, or null without a string role', () => {
+    stored.set('relay.token', jwt({ sub: 'u1', role: 'superuser' }))
+    expect(currentUserRole()).toBe('superuser')
+    stored.set('relay.token', jwt({ sub: 'u1', role: 7 }))
+    expect(currentUserRole()).toBeNull()
+    stored.clear()
+    expect(currentUserRole()).toBeNull()
   })
 })
 

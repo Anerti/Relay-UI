@@ -2,13 +2,12 @@ import { useId, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { focusRing, heading } from '../../components/DashShell'
 import type { Host } from '../securityData'
+export { default as Pager } from '../../components/Pager'
 
 export const BASE = '/dashboard/security'
-export const PAGE_SIZE = 20
 export const rule = `border-b border-gold/30 pb-2 ${heading} text-stone-400`
 export const columns = 'grid items-start gap-x-12 gap-y-6 xl:grid-cols-2'
 export const stack = 'flex flex-col gap-6'
-const pagerButton = `cursor-pointer border border-stone-800 px-3 py-1 text-sm text-stone-300 transition-colors hover:border-gold hover:text-gold disabled:cursor-default disabled:text-stone-600 disabled:hover:border-stone-800 ${focusRing}`
 
 export type Toggle = (host: Host) => void
 export type Controls = { current?: string; pendingId?: string; onToggle: Toggle }
@@ -83,23 +82,6 @@ export function Order({ asc, onChange }: { asc: boolean; onChange: (asc: boolean
         </button>
       )}
     </Control>
-  )
-}
-
-export function Pager({ page, pages, onGo, label }: { page: number; pages: number; onGo: (page: number) => void; label: string }) {
-  if (pages <= 1) return null
-  return (
-    <nav aria-label={label} className="mt-4 flex items-center justify-center gap-4">
-      <button type="button" disabled={page <= 1} onClick={() => onGo(page - 1)} className={pagerButton}>
-        ← Previous
-      </button>
-      <span className="text-sm text-stone-500">
-        Page {page} of {pages}
-      </span>
-      <button type="button" disabled={page >= pages} onClick={() => onGo(page + 1)} className={pagerButton}>
-        Next →
-      </button>
-    </nav>
   )
 }
 

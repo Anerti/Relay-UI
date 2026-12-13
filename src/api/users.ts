@@ -1,5 +1,53 @@
+import type { QueryClient } from '@tanstack/react-query'
 import { api, unreachable } from './client'
 import type { components } from './schema'
+
+type Listing = {
+  order?: 'asc' | 'desc'
+  page?: number
+  role?: components['schemas']['UserRole']
+  search?: string
+  size?: number
+}
+
+const pageOf = (data: components['schemas']['UserListItem'][] | null | undefined, meta?: components['schemas']['Meta']) => {
+  const users = data ?? []
+  return { data: users, meta: meta ?? { page: 1, size: Math.max(1, users.length), total: users.length } }
+}
+
+export const usersKey = (userId: string | null, query: Listing = {}) =>
+  ['users', userId, query.role ?? 'guest', query.search ?? '', query.order ?? 'desc', query.page ?? null, query.size ?? null] as const
+
+export const usersQuery = (userId: string | null, query: Listing = {}) => ({
+  queryKey: usersKey(userId, query),
+  queryFn: () => listUsers(query),
+  enabled: !!userId,
+})
+
+export const cachedUser = (client: QueryClient, userId: string | null, id: string): components['schemas']['UserListItem'] | undefined =>
+  client.getQueryData<components['schemas']['User']>(['user', id]) ??
+  client
+    .getQueriesData<{ data: components['schemas']['UserListItem'][] }>({ queryKey: ['users', userId] })
+    .flatMap(([, page]) => page?.data ?? [])
+    .find((user) => user.id === id)
+
+export function cachedNeighbours(client: QueryClient, userId: string | null, id: string) {
+  const page =
+    client
+      .getQueryCache()
+      .findAll({ queryKey: ['users', userId] })
+      .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
+      .map((query) => (query.state.data as { data: components['schemas']['UserListItem'][] } | undefined)?.data ?? [])
+      .find((users) => users.some((user) => user.id === id)) ?? []
+  const index = page.findIndex((user) => user.id === id)
+  return index < 0 ? {} : { prev: page[index - 1], next: page[index + 1] }
+}
+
+export async function listUsers(query: Listing = {}) {
+  const { data, error, response } = await api.GET('/users', { params: { query } }).catch(unreachable)
+  if (!response.ok || !data) throw new Error(error?.message || 'Could not load users. Try again.')
+  return pageOf(data.data, data.meta)
+}
 
 const normalized = (body: components['schemas']['UpdateUserInput']) => ({
   username: body.username?.trim(),

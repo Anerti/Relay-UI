@@ -39,7 +39,7 @@ const NAV = [
       </>
     ),
   },
-  { to: '/dashboard/users', label: 'Users', icon: <path d="M3 9.5 12 4l9 5.5zM6 12v6M10 12v6M14 12v6M18 12v6M4 20.5h16" /> },
+  { to: '/dashboard/users', label: 'Citizens', icon: <path d="M3 9.5 12 4l9 5.5zM6 12v6M10 12v6M14 12v6M18 12v6M4 20.5h16" /> },
   {
     to: '/dashboard/security',
     label: 'Security',

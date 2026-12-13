@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 const fetchMock = vi.fn<(req: Request) => Promise<Response>>()
 let deleteAccount: typeof import('../src/api/users').deleteAccount
 let getUser: typeof import('../src/api/users').getUser
+let listUsers: typeof import('../src/api/users').listUsers
 let updateUser: typeof import('../src/api/users').updateUser
 const stored = new Map<string, string>()
 
@@ -14,7 +15,7 @@ beforeAll(async () => {
     setItem: (key: string, value: string) => stored.set(key, value),
     removeItem: (key: string) => stored.delete(key),
   })
-  ;({ deleteAccount, getUser, updateUser } = await import('../src/api/users'))
+  ;({ deleteAccount, getUser, listUsers, updateUser } = await import('../src/api/users'))
 })
 beforeEach(() => {
   fetchMock.mockReset()
@@ -35,6 +36,49 @@ const user = {
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: null,
 }
+
+describe('listUsers', () => {
+  it('leaves pagination unset to use the backend defaults', async () => {
+    fetchMock.mockResolvedValue(json(200, { data: [user], meta: { page: 1, size: 10, total: 1 } }))
+    await listUsers({ role: 'guest', order: 'desc' })
+    const [req] = fetchMock.mock.calls[0]
+    const url = new URL(req.url)
+    expect(url.searchParams.has('page')).toBe(false)
+    expect(url.searchParams.has('size')).toBe(false)
+  })
+
+  it('lists users using the supplied role, search and pagination filters', async () => {
+    const result = { data: [user], meta: { page: 2, size: 10, total: 11 } }
+    fetchMock.mockResolvedValue(json(200, result))
+    await expect(listUsers({ page: 2, size: 10, role: 'guest', search: 'Jane Doe', order: 'desc' })).resolves.toEqual(result)
+    const [req] = fetchMock.mock.calls[0]
+    const url = new URL(req.url)
+    expect(req.method).toBe('GET')
+    expect(url.origin + url.pathname).toBe('http://api.test/users')
+    expect(url.searchParams.get('page')).toBe('2')
+    expect(url.searchParams.get('size')).toBe('10')
+    expect(url.searchParams.get('role')).toBe('guest')
+    expect(url.searchParams.get('search')).toBe('Jane Doe')
+    expect(url.searchParams.get('order')).toBe('desc')
+  })
+
+  it('shows the server message when the caller cannot list users', async () => {
+    fetchMock.mockResolvedValue(json(403, { message: 'Only superusers may list users.' }))
+    await expect(listUsers()).rejects.toThrow('Only superusers may list users.')
+  })
+
+  it('fails on an error with an empty body', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 502, headers: { 'Content-Length': '0' } }))
+    await expect(listUsers()).rejects.toThrow('Could not load users. Try again.')
+  })
+
+  it('reports a network failure', async () => {
+    fetchMock.mockImplementationOnce(async () => {
+      throw new TypeError('fetch failed')
+    })
+    await expect(listUsers()).rejects.toThrow('Cannot reach the server. Try again.')
+  })
+})
 
 describe('getUser', () => {
   it('gets the user by id', async () => {
@@ -134,5 +178,34 @@ describe('deleteAccount', () => {
       throw new TypeError('fetch failed')
     })
     await expect(deleteAccount('u1')).rejects.toThrow('Cannot reach the server. Try again.')
+  })
+})
+
+describe('cachedUser', () => {
+  it('finds a user in a cached detail or list page, else nothing', async () => {
+    const { QueryClient } = await import('@tanstack/react-query')
+    const { cachedUser, usersKey } = await import('../src/api/users')
+    const client = new QueryClient()
+    const other = { ...user, id: 'u2' }
+    client.setQueryData(usersKey('me', { page: 2 }), { data: [user], meta: { page: 2, size: 10, total: 11 } })
+    client.setQueryData(['user', 'u2'], other)
+    client.setQueryData(usersKey('someone-else'), { data: [{ ...user, id: 'u3' }], meta: { page: 1, size: 10, total: 1 } })
+    expect(cachedUser(client, 'me', 'u1')).toEqual(user)
+    expect(cachedUser(client, 'me', 'u2')).toEqual(other)
+    expect(cachedUser(client, 'me', 'u3')).toBeUndefined()
+  })
+})
+
+describe('cachedNeighbours', () => {
+  it('returns the users before and after one on the newest cached page that holds it', async () => {
+    const { QueryClient } = await import('@tanstack/react-query')
+    const { cachedNeighbours, usersKey } = await import('../src/api/users')
+    const client = new QueryClient()
+    const [a, b, c] = ['u1', 'u2', 'u3'].map((id) => ({ ...user, id }))
+    client.setQueryData(usersKey('me', { page: 1 }), { data: [a, b, c], meta: { page: 1, size: 10, total: 3 } })
+    expect(cachedNeighbours(client, 'me', 'u2')).toEqual({ prev: a, next: c })
+    expect(cachedNeighbours(client, 'me', 'u1')).toEqual({ prev: undefined, next: b })
+    expect(cachedNeighbours(client, 'me', 'u9')).toEqual({})
+    expect(cachedNeighbours(client, 'other', 'u2')).toEqual({})
   })
 })

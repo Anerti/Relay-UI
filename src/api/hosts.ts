@@ -19,13 +19,22 @@ export const logsKey = (userId: string | null) => ['logs', userId] as const
 export const logKey = (userId: string | null) => ['log', userId] as const
 
 export const hostLogsKey = (userId: string | null, hostId: string, query: Listing = {}) =>
-  [...logsKey(userId), hostId, query.order ?? 'desc', query.page ?? 1, query.size ?? 20] as const
+  [...logsKey(userId), hostId, query.order ?? 'desc', query.page ?? null, query.size ?? null] as const
+
+export const hostsPageKey = (userId: string | null, query: Listing = {}) =>
+  [...hostsKey(userId), 'page', query.order ?? 'desc', query.page ?? null, query.size ?? null] as const
 
 export const hostLogKey = (userId: string | null, hostId: string, logId: string) => [...logKey(userId), hostId, logId] as const
 
 export const hostsQuery = (userId: string | null) => ({
   queryKey: hostsKey(userId),
   queryFn: () => listHosts(userId!, { size: 100 }),
+  enabled: !!userId,
+})
+
+export const hostsPageQuery = (userId: string | null, query: Listing = {}) => ({
+  queryKey: hostsPageKey(userId, query),
+  queryFn: () => listHosts(userId!, query),
   enabled: !!userId,
 })
 

@@ -54,7 +54,7 @@ export function verdict(hosts: Host[]) {
 
 export function lastPage(meta?: S['Meta']) {
   const total = meta?.total ?? 0
-  const size = Math.max(1, meta?.size ?? 20)
+  const size = Math.max(1, meta?.size ?? 1)
   return Math.max(1, Math.ceil(total / size))
 }
 
