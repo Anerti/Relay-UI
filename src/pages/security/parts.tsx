@@ -2,9 +2,9 @@ import { useId, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { focusRing, heading } from '../../components/DashShell'
 import type { Host } from '../securityData'
-export { default as Pager } from '../../components/Pager'
 
 export const BASE = '/dashboard/security'
+export const PAGE_SIZE = 20
 export const rule = `border-b border-gold/30 pb-2 ${heading} text-stone-400`
 export const columns = 'grid items-start gap-x-12 gap-y-6 xl:grid-cols-2'
 export const stack = 'flex flex-col gap-6'

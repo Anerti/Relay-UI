@@ -1,5 +1,5 @@
 import createClient from 'openapi-fetch'
-import type { paths } from './schema'
+import type { components, paths } from './schema'
 
 const TOKEN_KEY = 'relay.token'
 
@@ -12,6 +12,17 @@ export const token = {
 
 export const unreachable = (): never => {
   throw new Error('Cannot reach the server. Try again.')
+}
+
+type Meta = components['schemas']['Meta']
+
+type Page<T> = { data: T[]; meta: Meta }
+
+export type Listing = { order?: 'asc' | 'desc'; page?: number; size?: number }
+
+export const pageOf = <T>(data: T[] | null | undefined, meta?: Meta): Page<T> => {
+  const items = data ?? []
+  return { data: items, meta: meta ?? { page: 1, size: Math.max(1, items.length), total: items.length } }
 }
 
 export type Claims = { sub?: unknown; exp?: unknown; ip_address?: unknown; role?: unknown }

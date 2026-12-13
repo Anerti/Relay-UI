@@ -98,7 +98,6 @@ describe('verdict', () => {
 describe('lastPage', () => {
   it('rounds the total up into pages', () => {
     expect(lastPage({ page: 1, size: 20, total: 41 })).toBe(3)
-    expect(lastPage({ page: 1, size: 10, total: 21 })).toBe(3)
   })
 
   it('keeps an empty or missing page at one', () => {

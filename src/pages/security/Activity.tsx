@@ -4,22 +4,22 @@ import { currentUserId } from '../../api/client'
 import { hostLogsKey, listEventLogs } from '../../api/hosts'
 import { actionButton } from '../../components/actionButton'
 import FormError from '../../components/FormError'
+import Pager from '../../components/Pager'
 import { plural } from '../format'
 import { lastPage, sortedHosts, type Host } from '../securityData'
 import EventList from './EventList'
-import { BASE, Order, Pager, Pick } from './parts'
+import { BASE, Order, PAGE_SIZE, Pick } from './parts'
 
 export default function Activity({ host, hosts, current }: { host: Host; hosts: Host[]; current?: string }) {
   const userId = currentUserId()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
-  const pageParam = params.get('page')
   const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
   const asc = params.get('order') === 'asc'
   const order = asc ? 'asc' : 'desc'
   const logs = useQuery({
-    queryKey: hostLogsKey(userId, host.id, { order, page: pageParam === null ? undefined : page }),
-    queryFn: () => listEventLogs(userId!, host.id, { order, page: pageParam === null ? undefined : page }),
+    queryKey: hostLogsKey(userId, host.id, { order, page, size: PAGE_SIZE }),
+    queryFn: () => listEventLogs(userId!, host.id, { order, page, size: PAGE_SIZE }),
     enabled: !!userId,
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
@@ -29,7 +29,8 @@ export default function Activity({ host, hosts, current }: { host: Host; hosts: 
   const go = (n: number) =>
     setParams(
       (p) => {
-        p.set('page', String(n))
+        if (n > 1) p.set('page', String(n))
+        else p.delete('page')
         return p
       },
       { replace: true },
@@ -59,7 +60,7 @@ export default function Activity({ host, hosts, current }: { host: Host; hosts: 
         </p>
       </div>
       <p className="mb-2 text-sm text-stone-500">
-        {logs.data ? `${plural(logs.data.meta.total, 'event')} · page ${logs.data.meta.page} of ${pages}` : logs.isError ? '' : 'Loading events…'}
+        {logs.data ? `${plural(logs.data.meta.total, 'event')} · page ${page} of ${pages}` : logs.isError ? '' : 'Loading events…'}
       </p>
       {logs.isError ? (
         <div>
@@ -71,7 +72,7 @@ export default function Activity({ host, hosts, current }: { host: Host; hosts: 
       ) : (
         <EventList events={logs.data?.data ?? []} host={host} base={`${BASE}/activity/${host.id}`} empty="No events recorded on this host yet." />
       )}
-      <Pager page={logs.data?.meta.page ?? page} pages={pages} onGo={go} label="Event log pages" />
+      <Pager page={page} pages={pages} onGo={go} label="Event log pages" />
     </section>
   )
 }

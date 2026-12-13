@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { currentUserRole } from '../api/client'
 import { cachedNeighbours, cachedUser, getUser, usersQuery } from '../api/users'
 import type { S } from '../api/types'
@@ -11,6 +11,8 @@ import Laurel from '../components/Laurel'
 import Pager from '../components/Pager'
 import { plural } from './format'
 import { formatDate } from './profile/dates'
+import { validateSearch } from './searchRule'
+import { lastPage } from './securityData'
 import { Back } from './security/parts'
 
 const SEARCH_DELAY_MS = 300
@@ -40,23 +42,30 @@ const fact = 'flex flex-col items-center gap-0.5 px-2 py-2'
 const factLabel = 'font-title text-[0.65rem] tracking-[0.2em] text-stone-500 uppercase'
 
 function CopyId({ id }: { id: string }) {
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<'copy' | 'copied' | 'copy failed'>('copy')
+  const show = (state: typeof copied) => {
+    setCopied(state)
+    setTimeout(() => setCopied('copy'), 1500)
+  }
   return (
-    <button
-      type="button"
-      onClick={() =>
-        navigator.clipboard.writeText(id).then(() => {
-          setCopied(true)
-          setTimeout(() => setCopied(false), 1500)
-        })
-      }
-      className={`cursor-pointer font-mono text-sm break-all text-stone-300 transition-colors hover:text-gold ${focusRing}`}
-    >
-      {id}
-      <span className="ml-2 font-serif text-xs text-stone-500" aria-live="polite">
-        {copied ? 'copied' : 'copy'}
-      </span>
-    </button>
+    <>
+      <span className="font-mono text-sm break-all text-stone-300">{id}</span>
+      <button
+        type="button"
+        aria-label="Copy citizen ID"
+        onClick={() =>
+          Promise.resolve()
+            .then(() => navigator.clipboard.writeText(id))
+            .then(
+              () => show('copied'),
+              () => show('copy failed'),
+            )
+        }
+        className={`ml-2 cursor-pointer text-xs transition-colors hover:text-gold ${copied === 'copy failed' ? 'text-red-300' : 'text-stone-500'} ${focusRing}`}
+      >
+        <span aria-live="polite">{copied}</span>
+      </button>
+    </>
   )
 }
 
@@ -211,38 +220,58 @@ function Card({ user, me, index }: { user: S['UserListItem']; me: boolean; index
   )
 }
 
-export default function Users({ userId, selected }: { userId: string | null; selected?: string }) {
-  const [input, setInput] = useState('')
-  const [search, setSearch] = useState('')
-  const [role, setRole] = useState<S['UserRole']>('guest')
-  const [page, setPage] = useState<number | undefined>()
+const filtered = (key: string, value: string) => (params: URLSearchParams) => {
+  if (value) params.set(key, value)
+  else params.delete(key)
+  params.delete('page')
+  return params
+}
+
+function Directory({ userId }: { userId: string }) {
+  const [params, setParams] = useSearchParams()
+  const search = params.get('q') ?? ''
+  const role: S['UserRole'] = params.get('role') === 'superuser' ? 'superuser' : 'guest'
+  const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
+  const [input, setInput] = useState(search)
+  const [seen, setSeen] = useState(search)
+  if (search !== seen) {
+    setSeen(search)
+    if (search !== input.trim()) setInput(search)
+  }
+  const problem = validateSearch(input.trim())
   const users = useQuery({ ...usersQuery(userId, { page, size: PAGE_SIZE, role, search: search || undefined, order: 'desc' }), placeholderData: keepPreviousData })
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setSearch(input.trim())
-      setPage(undefined)
-    }, SEARCH_DELAY_MS)
-    return () => clearTimeout(timer)
-  }, [input])
+  const update = (key: string, value: string) => setParams(filtered(key, value), { replace: true })
+  const go = (next: number) =>
+    setParams(
+      (current) => {
+        if (next > 1) current.set('page', String(next))
+        else current.delete('page')
+        return current
+      },
+      { replace: true },
+    )
 
-  if (!userId) return <p className="text-stone-400">Sign in again to view citizens.</p>
-  if (selected) return <UserDetail key={selected} id={selected} me={userId} />
+  useEffect(() => {
+    const next = input.trim()
+    if (next === search || validateSearch(next)) return
+    const timer = setTimeout(() => setParams(filtered('q', next), { replace: true }), SEARCH_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [input, search, setParams])
 
   const meta = users.data?.meta
-  const pages = meta ? Math.max(1, Math.ceil(meta.total / meta.size)) : 1
+  const pages = lastPage(meta)
   const noun = role === 'superuser' ? 'superuser' : 'guest'
   const clear = () => {
     setInput('')
-    setSearch('')
-    setPage(undefined)
+    update('q', '')
   }
 
   return (
     <div className="flex min-h-full flex-col gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-4">
         <div className="flex flex-wrap items-baseline gap-x-4">
-          <h1 className="font-title text-3xl tracking-wide">Citizens</h1>
+          <h1 className="text-3xl font-bold italic">Citizens</h1>
           <p aria-live="polite" className="text-sm text-stone-500">
             {meta && `${plural(meta.total, noun)}${search ? ` matching “${search}”` : ' on Relay'}`}
           </p>
@@ -253,10 +282,7 @@ export default function Users({ userId, selected }: { userId: string | null; sel
               key={value}
               type="button"
               aria-pressed={role === value}
-              onClick={() => {
-                setRole(value)
-                setPage(undefined)
-              }}
+              onClick={() => update('role', value === 'superuser' ? value : '')}
               className={`cursor-pointer underline-offset-[6px] transition-colors ${focusRing} ${
                 role === value ? 'text-stone-100 underline decoration-gold' : 'text-stone-500 hover:text-stone-100'
               }`}
@@ -275,6 +301,7 @@ export default function Users({ userId, selected }: { userId: string | null; sel
             value={input}
             placeholder="Search by name or username"
             maxLength={100}
+            aria-invalid={!!problem}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={(event) => event.key === 'Escape' && clear()}
             className="w-full border-b border-stone-700 bg-transparent py-1.5 pr-8 caret-gold outline-none transition-colors placeholder:text-stone-600 hover:border-stone-500 focus:border-gold [&::-webkit-search-cancel-button]:hidden"
@@ -290,6 +317,7 @@ export default function Users({ userId, selected }: { userId: string | null; sel
             </button>
           )}
         </label>
+        <FormError message={problem} compact />
       </div>
 
       {users.isPending ? (
@@ -303,11 +331,19 @@ export default function Users({ userId, selected }: { userId: string | null; sel
         </div>
       ) : users.data.data.length === 0 ? (
         <div className="flex flex-col items-start gap-3 border-t border-stone-800 py-8">
-          <p className="text-lg text-stone-400 italic">{search ? `No ${noun}s match “${search}”.` : `No ${noun}s on Relay yet.`}</p>
-          {search && (
-            <button type="button" onClick={clear} className={actionButton}>
-              Clear search
+          <p className="text-lg text-stone-400 italic">
+            {users.data.meta.total ? 'Nothing on this page.' : search ? `No ${noun}s match “${search}”.` : `No ${noun}s on Relay yet.`}
+          </p>
+          {users.data.meta.total ? (
+            <button type="button" onClick={() => go(1)} className={actionButton}>
+              First page
             </button>
+          ) : (
+            search && (
+              <button type="button" onClick={clear} className={actionButton}>
+                Clear search
+              </button>
+            )
           )}
         </div>
       ) : (
@@ -318,10 +354,16 @@ export default function Users({ userId, selected }: { userId: string | null; sel
             ))}
           </ul>
           <div className="h-12 shrink-0">
-            <Pager page={users.data.meta.page} pages={pages} onGo={setPage} label="Citizen pages" />
+            <Pager page={page} pages={pages} onGo={go} label="Citizen pages" />
           </div>
         </div>
       )}
     </div>
   )
+}
+
+export default function Users({ userId, selected }: { userId: string | null; selected?: string }) {
+  if (!userId) return <p className="text-stone-400">Sign in again to view citizens.</p>
+  if (selected) return <UserDetail key={selected} id={selected} me={userId} />
+  return <Directory userId={userId} />
 }

@@ -14,8 +14,8 @@ import { Back, BASE, columns, Details, rule, stack, type Controls } from './part
 export default function HostDetail({ host, ...controls }: { host: Host } & Controls) {
   const userId = currentUserId()
   const logs = useQuery({
-    queryKey: hostLogsKey(userId, host.id),
-    queryFn: () => listEventLogs(userId!, host.id),
+    queryKey: hostLogsKey(userId, host.id, { size: 5 }),
+    queryFn: () => listEventLogs(userId!, host.id, { size: 5 }),
     enabled: !!userId,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,

@@ -1,24 +1,13 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { api, unreachable } from './client'
+import { api, pageOf, unreachable, type Listing } from './client'
 import type { components } from './schema'
 
-type Listing = {
-  order?: 'asc' | 'desc'
-  page?: number
-  role?: components['schemas']['UserRole']
-  search?: string
-  size?: number
-}
+type UserListing = Listing & { role?: components['schemas']['UserRole']; search?: string }
 
-const pageOf = (data: components['schemas']['UserListItem'][] | null | undefined, meta?: components['schemas']['Meta']) => {
-  const users = data ?? []
-  return { data: users, meta: meta ?? { page: 1, size: Math.max(1, users.length), total: users.length } }
-}
+export const usersKey = (userId: string | null, query: UserListing = {}) =>
+  ['users', userId, query.role ?? 'guest', query.search ?? '', query.order ?? 'desc', query.page ?? 1, query.size ?? null] as const
 
-export const usersKey = (userId: string | null, query: Listing = {}) =>
-  ['users', userId, query.role ?? 'guest', query.search ?? '', query.order ?? 'desc', query.page ?? null, query.size ?? null] as const
-
-export const usersQuery = (userId: string | null, query: Listing = {}) => ({
+export const usersQuery = (userId: string | null, query: UserListing = {}) => ({
   queryKey: usersKey(userId, query),
   queryFn: () => listUsers(query),
   enabled: !!userId,
@@ -43,7 +32,7 @@ export function cachedNeighbours(client: QueryClient, userId: string | null, id:
   return index < 0 ? {} : { prev: page[index - 1], next: page[index + 1] }
 }
 
-export async function listUsers(query: Listing = {}) {
+export async function listUsers(query: UserListing = {}) {
   const { data, error, response } = await api.GET('/users', { params: { query } }).catch(unreachable)
   if (!response.ok || !data) throw new Error(error?.message || 'Could not load users. Try again.')
   return pageOf(data.data, data.meta)
