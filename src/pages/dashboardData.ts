@@ -73,11 +73,11 @@ export const CONVERSATION_MESSAGES: Record<string, S['ConversationMessage'][]> =
 
 export const MOCK_AI_REPLY = 'This is a placeholder reply: the dashboard is not connected to the backend yet.'
 
-export function threads(messages: S['Message'][], me = ME.id) {
+export function threads(messages: S['Message'][], me = ME.id, names = PEOPLE) {
   const last = new Map<string, S['Message']>()
   for (const m of [...messages].sort(newer)) {
     const other = (m.senderId === me ? m.receiverId : m.senderId) ?? ''
     if (!last.has(other)) last.set(other, m)
   }
-  return [...last].map(([userId, m]) => ({ userId, name: PEOPLE[userId] ?? 'Deleted user', last: m, awaiting: m.senderId !== me }))
+  return [...last].map(([userId, m]) => ({ userId, name: names[userId] ?? 'Deleted user', last: m, awaiting: m.senderId !== me }))
 }

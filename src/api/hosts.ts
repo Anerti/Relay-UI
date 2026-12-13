@@ -1,16 +1,5 @@
-import { api, unreachable } from './client'
+import { api, pageOf, unreachable, type Listing } from './client'
 import type { components } from './schema'
-
-type Meta = components['schemas']['Meta']
-
-export type Page<T> = { data: T[]; meta: Meta }
-
-type Listing = { order?: 'asc' | 'desc'; page?: number; size?: number }
-
-const pageOf = <T>(data: T[] | null | undefined, meta?: Meta): Page<T> => {
-  const items = data ?? []
-  return { data: items, meta: meta ?? { page: 1, size: Math.max(1, items.length), total: items.length } }
-}
 
 export const hostsKey = (userId: string | null) => ['hosts', userId] as const
 

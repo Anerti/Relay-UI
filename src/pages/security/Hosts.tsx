@@ -1,8 +1,9 @@
 import { useSearchParams } from 'react-router'
+import Pager from '../../components/Pager'
 import { plural } from '../format'
 import { paged, sortedHosts, type Host } from '../securityData'
 import HostList from './HostList'
-import { Choice, Order, PAGE_SIZE, Pager, type Controls } from './parts'
+import { Choice, Order, PAGE_SIZE, type Controls } from './parts'
 
 export default function Hosts({ hosts, total, ...controls }: { hosts: Host[]; total: number } & Controls) {
   const [params, setParams] = useSearchParams()

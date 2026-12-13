@@ -1,5 +1,5 @@
 import createClient from 'openapi-fetch'
-import type { paths } from './schema'
+import type { components, paths } from './schema'
 
 const TOKEN_KEY = 'relay.token'
 
@@ -14,7 +14,18 @@ export const unreachable = (): never => {
   throw new Error('Cannot reach the server. Try again.')
 }
 
-export type Claims = { sub?: unknown; exp?: unknown; ip_address?: unknown }
+type Meta = components['schemas']['Meta']
+
+type Page<T> = { data: T[]; meta: Meta }
+
+export type Listing = { order?: 'asc' | 'desc'; page?: number; size?: number }
+
+export const pageOf = <T>(data: T[] | null | undefined, meta?: Meta): Page<T> => {
+  const items = data ?? []
+  return { data: items, meta: meta ?? { page: 1, size: Math.max(1, items.length), total: items.length } }
+}
+
+export type Claims = { sub?: unknown; exp?: unknown; ip_address?: unknown; role?: unknown }
 
 export function decode(jwt: string): Claims | null {
   try {
@@ -34,6 +45,12 @@ export function currentUserIp() {
   const jwt = token.get()
   const ip = jwt ? decode(jwt)?.ip_address : null
   return typeof ip === 'string' ? ip : null
+}
+
+export function currentUserRole() {
+  const jwt = token.get()
+  const role = jwt ? decode(jwt)?.role : null
+  return typeof role === 'string' ? role : null
 }
 
 async function isWrongCurrentPassword(request: Request, response: Response) {

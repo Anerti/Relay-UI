@@ -55,7 +55,7 @@ export interface paths {
         put?: never;
         /**
          * Authenticate and request a verification link
-         * @description Validates credentials (username or email + password), records the client's host and rejects banned hosts, generates a UUID verification token stored in Redis, and sends a verification link by email. The token expires after 15 minutes. The link opens the web client at app.frontend-url + /verify/login/{token}, whose Confirm button completes login with POST /auth/mfa/confirm/login/{token}.
+         * @description Validates credentials (username or email + password), records the client's host and rejects banned hosts, generates a UUID verification token stored in Redis, and sends a verification link by email. The token expires after 15 minutes. The link opens the web client at app.frontend-url + /verify/login/{token}, whose Confirm button completes login with POST /auth/mfa/confirm/login/{token}. A locked account and a banned host are rejected before the password is checked. Attempts are counted per account before the password is checked, and the 401 says how many are left; the fifth consecutive wrong one locks the account (403 accountLocked), bans the host it came from for that account, emails the account owner that it was locked, and keeps it locked until it is unlocked through POST /auth/unlock from another host. A correct password resets the count. The password may be the account's password or an unexpired temporary password from POST /auth/forgot-password; both count against the same attempts.
          */
         post: operations["login"];
         delete?: never;
@@ -95,7 +95,7 @@ export interface paths {
         put?: never;
         /**
          * Change the authenticated user's password
-         * @description Changes the password of the account identified by the bearer token. The body is validated first: the new password follows the registration password rules, must match confirmNewPassword, and must differ from oldPassword. The caller's host is then recorded and oldPassword is checked against the stored password; a wrong one is 401 and records a MEDIUM "[PASSWORD]: Operation failed due to invalid credentials" event. A locked account, an unverified account, or a host banned for the account is 403 and records a MEDIUM "[PASSWORD]: Operation failed due to locked account", "... unverified account" or "... banned host" event; inactive accounts can still change their password. The new password takes effect immediately, with no verification link, and records an INFO "[PASSWORD]: Password changed" event. A notification is emailed to the account's registered address with the client IP and its GeoIP details (continent, country, city, timezone, latitude, longitude, accuracy radius, AS organization; N/A when the lookup fails), the user agent and the time of the change; the send is synchronous, so a mail failure returns 500 and rolls the change back. Tokens issued before the change stay valid until they expire. Any role, or none, may change its own password. This endpoint requires authentication.
+         * @description Changes the password of the account identified by the bearer token. The body is validated first: the new password follows the registration password rules, must match confirmNewPassword, and must differ from oldPassword. The caller's host is then recorded and oldPassword is checked against the stored password, or against the unexpired temporary password from POST /auth/forgot-password, which a successful change discards; a wrong one is 401 and records a MEDIUM "[PASSWORD]: Operation failed due to invalid credentials" event. A locked account, an unverified account, or a host banned for the account is 403 and records a MEDIUM "[PASSWORD]: Operation failed due to locked account", "... unverified account" or "... banned host" event; inactive accounts can still change their password. The new password takes effect immediately, with no verification link, and records an INFO "[PASSWORD]: Password changed" event. A notification is emailed to the account's registered address with the client IP and its GeoIP details (continent, country, city, timezone, latitude, longitude, accuracy radius, AS organization; N/A when the lookup fails), the user agent and the time of the change; the send is synchronous, so a mail failure returns 500 and rolls the change back. Tokens issued before the change stay valid until they expire. Any role, or none, may change its own password. This endpoint requires authentication.
          */
         post: operations["changePassword"];
         delete?: never;
@@ -138,6 +138,26 @@ export interface paths {
          * @description Public recovery endpoint. Submit the email of a LOCKED account to receive an unlock link by email; the link opens the web client at app.frontend-url + /verify/unlock-account/{token}, whose Confirm button calls POST /auth/mfa/confirm/unlock/{token} to complete the unlock. Returns 403 if the account is not found or not locked, and 422 if the email is invalid.
          */
         post: operations["unlockAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email a temporary password to an account that forgot its password
+         * @description Public recovery endpoint. Submit the email of an account to receive a temporary password by email: a random 20-character string from a cryptographically secure generator that meets the registration password rules. Only its Argon2 hash is stored, and it expires after 30 minutes. The current password is not changed and keeps working, so a request made by someone else cannot lock the owner out. A new request replaces the previous temporary password. The user signs in with the temporary password through POST /auth/login (and its emailed link), then sets a new password with POST /auth/change-password, giving the temporary password as oldPassword; a successful password change discards the temporary password. The body is validated first (422, nothing recorded). An unknown email, an unverified account and a locked account answer the same 202 as a successful request but send nothing and record nothing, so account existence is not revealed; a locked account recovers through POST /auth/unlock. When the account exists the caller's host is recorded, and a host banned for the account is 403 with a MEDIUM "[PASSWORD]: Temporary password request failed due to banned host" event. Otherwise it records an INFO "[PASSWORD]: Temporary password requested" event and emails the temporary password to the account's registered address with the client IP and its GeoIP details (N/A when the lookup fails), the user agent and the time of the request, saying that the current password still works if the user did not ask for it. The send is synchronous; a mail failure discards the temporary password and the event, answering 500.
+         */
+        post: operations["forgotPassword"];
         delete?: never;
         options?: never;
         head?: never;
@@ -252,8 +272,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List users (paginated, superuser only)
-         * @description Returns one page of accounts with the given role, sorted by creation date. Only a superuser may call it; any other caller gets 403 before the query runs.
+         * List users (paginated)
+         * @description Returns one page of accounts with the given role, sorted by creation date. Any authenticated caller may list accounts.
          */
         get: operations["listUsers"];
         put?: never;
@@ -381,28 +401,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/users/{userId}/conversations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                userId: string;
-            };
-            cookie?: never;
-        };
-        /**
-         * List the caller's AI conversations
-         * @description Returns one page of the conversations the caller owns, sorted by creation date (ties broken by conversation ID), newest first by default, optionally only those whose title contains `search`. A superuser may list the conversations of a guest account or their own; a guest may list only their own. The search and the pagination parameters are validated first, then the caller and the user are looked up (404 before the access check). A page holds the conversations themselves (id, title and timestamps), not their messages, which GET /users/{userId}/conversations/{conversationId} returns. A token carrying no role, or an unknown one, is 403. Listing records the caller's host and an INFO "[CONVERSATION]: Conversations read" event. Returns 404 when the caller's own account no longer exists. A locked caller account, an unverified account, or a caller IP banned for this account is 403 and records the host plus a MEDIUM "[CONVERSATION]: Operation failed due to locked account", "[CONVERSATION]: Operation failed due to unverified account" or "[CONVERSATION]: Operation failed due to banned host" event; inactive accounts can still list. This endpoint requires authentication.
-         */
-        get: operations["listConversations"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/conversations": {
         parameters: {
             query?: never;
@@ -410,36 +408,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List AI conversations
+         * @description Returns one page of the conversations owned by the account given in the `userId` query parameter, or by the caller when `userId` is absent, sorted by creation date (ties broken by conversation ID), newest first by default, optionally only those whose title contains `search`. Only a superuser may list another account's conversations, and only a guest's; a guest may list only their own. The search and the pagination parameters are validated first, then the caller and the user are looked up (404 before the access check). A page holds the conversations themselves (id, title and timestamps), not their messages, which GET /conversations/{conversationId} returns. A token carrying no role, or an unknown one, is 403. Listing records the caller's host and an INFO "[CONVERSATION]: Conversations read" event. Returns 404 when the caller's own account no longer exists. A locked caller account, an unverified account, or a caller IP banned for this account is 403 and records the host plus a MEDIUM "[CONVERSATION]: Operation failed due to locked account", "[CONVERSATION]: Operation failed due to unverified account" or "[CONVERSATION]: Operation failed due to banned host" event; inactive accounts can still list. This endpoint requires authentication.
+         */
+        get: operations["listConversations"];
         put?: never;
         /**
          * Start an AI conversation
          * @description Starts a conversation owned by the caller with its first conversation message (issuer human). An LLM generates the AI's reply (issuer agent) and the conversation's title from that message; the title is cut to 100 characters. The conversation and both conversation messages are saved, and only the AI's reply is returned; its conversationId identifies the new conversation. The title is generated first by a cheap call that sends no tools, so a failure there costs no agent round trip, and the reply is generated second. The content is stored as sent (not trimmed), its length is counted in Unicode characters, and content holding a NUL character or an unpaired surrogate is rejected with 422 before any LLM call. While answering, the AI can call the tools of POST /mcp as the caller, with the caller's permissions: read the caller's profile, messages, hosts, event logs and conversations, send or delete messages, change the profile, ban or authorize hosts, and delete conversations. A tool exists only for an operation this API already implements, so the AI cannot reach the endpoints that are still specified but unbuilt. Each call is recorded like the matching request, and the AI stops after 10 tool calls. If the LLM fails, or hits that limit, nothing is saved in the conversation, so the request can be retried as is, but the effects of the tool calls already made are kept. The body is validated before the caller is looked up, and starting a conversation records the caller's host and an INFO "[CONVERSATION]: Conversation {conversationId} started" event. Returns 404 when the caller's own account no longer exists. A locked caller account, an unverified account, or a caller IP banned for this account is 403 and records the host plus a MEDIUM "[CONVERSATION]: Operation failed due to locked account", "[CONVERSATION]: Operation failed due to unverified account" or "[CONVERSATION]: Operation failed due to banned host" event; inactive accounts can still start conversations. This endpoint requires authentication.
          */
         post: operations["createConversation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/users/{userId}/conversations/{conversationId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                userId: string;
-                conversationId: string;
-            };
-            cookie?: never;
-        };
-        /**
-         * List the messages of a conversation
-         * @description Returns one page of the non-deleted conversation messages (human prompts and AI replies) of a conversation the caller owns, sorted by creation date (ties broken by conversation message ID), oldest first by default. A superuser may read a conversation of a guest account or their own; a guest may read only their own. The pagination parameters are validated first, then the caller and the user are looked up (404 before the access check), then the conversation, which is 404 when it belongs to another account than the path's, like a conversation that does not exist. A token carrying no role, or an unknown one, is 403. Reading records the caller's host and an INFO "[CONVERSATION]: Conversation {conversationId} read" event. Returns 404 when the caller's own account no longer exists. A locked caller account, an unverified account, or a caller IP banned for this account is 403 and records the host plus a MEDIUM "[CONVERSATION]: Operation failed due to locked account", "[CONVERSATION]: Operation failed due to unverified account" or "[CONVERSATION]: Operation failed due to banned host" event; inactive accounts can still read. This endpoint requires authentication.
-         */
-        get: operations["listConversationMessages"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -455,11 +434,15 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List the messages of a conversation
+         * @description Returns one page of the non-deleted conversation messages (human prompts and AI replies) of a conversation owned by the account given in the `userId` query parameter, or by the caller when `userId` is absent, sorted by creation date (ties broken by conversation message ID), oldest first by default. Only a superuser may read another account's conversation, and only a guest's; a guest may read only their own. The pagination parameters are validated first, then the caller and the user are looked up (404 before the access check), then the conversation, which is 404 when it belongs to another account than `userId`'s (the caller's when absent), like a conversation that does not exist. A token carrying no role, or an unknown one, is 403. Reading records the caller's host and an INFO "[CONVERSATION]: Conversation {conversationId} read" event. Returns 404 when the caller's own account no longer exists. A locked caller account, an unverified account, or a caller IP banned for this account is 403 and records the host plus a MEDIUM "[CONVERSATION]: Operation failed due to locked account", "[CONVERSATION]: Operation failed due to unverified account" or "[CONVERSATION]: Operation failed due to banned host" event; inactive accounts can still read. This endpoint requires authentication.
+         */
+        get: operations["listConversationMessages"];
         put?: never;
         /**
          * Continue an AI conversation
-         * @description Saves the caller's prompt (issuer human) in a conversation the caller owns, generates the AI's reply (issuer agent) with an LLM using the conversation's non-deleted conversation messages as context, saves it and returns only the reply. The AI can call the tools of POST /mcp as the caller, like in POST /conversations. If the LLM fails, or hits the tool call limit, nothing is saved in the conversation, so the request can be retried as is, but the effects of the tool calls already made are kept. Returns 404 when the conversation does not exist or belongs to another user. This endpoint requires authentication.
+         * @description Saves the caller's prompt (issuer human) in a conversation the caller owns, generates the AI's reply (issuer agent) with an LLM using the conversation's newest 100 non-deleted conversation messages as context, saves it and returns only the reply. The AI can call the tools of POST /mcp as the caller, like in POST /conversations. If the LLM fails, or hits the tool call limit, nothing is saved in the conversation, so the request can be retried as is, but the effects of the tool calls already made are kept. Returns 404 when the caller's own account no longer exists, or when the conversation does not exist or belongs to another user (a superuser's guest included); 404s and validation failures record nothing. A locked caller account, an unverified account, or a caller IP banned for this account is 403 before any LLM call and records the host plus a MEDIUM "[CONVERSATION]: Operation failed due to locked account", "[CONVERSATION]: Operation failed due to unverified account" or "[CONVERSATION]: Operation failed due to banned host" event; inactive accounts can still continue. Success records the caller's host and an INFO "[CONVERSATION]: Prompt sent to conversation {conversationId}" event. There is no MCP tool for it, so the agent cannot continue conversations itself. This endpoint requires authentication.
          */
         post: operations["continueConversation"];
         /**
@@ -471,7 +454,7 @@ export interface paths {
         head?: never;
         /**
          * Rename a conversation
-         * @description Sets the title of a conversation the caller owns and sets updatedAt. Returns 404 when the conversation does not exist or belongs to another user. This endpoint requires authentication.
+         * @description Sets the title of a conversation the caller owns, stored as sent (not trimmed), and sets updatedAt, even when the title is unchanged. Only the owner may rename it, whatever the role: a conversation of another account, a superuser's guest included, is 404 like one that does not exist. Any role, or none, may rename its own conversations. Renaming records the caller's host and an INFO "[CONVERSATION]: Conversation {conversationId} renamed" event. Returns 404 when the caller's own account no longer exists. A locked caller account, an unverified account, or a caller IP banned for this account is 403 and records the host plus a MEDIUM "[CONVERSATION]: Operation failed due to locked account", "[CONVERSATION]: Operation failed due to unverified account" or "[CONVERSATION]: Operation failed due to banned host" event whatever the conversationId, and the title is kept; inactive accounts can still rename. Validation failures and 404s record nothing. The AI agent and MCP clients can call it as the renameConversation tool. This endpoint requires authentication.
          */
         patch: operations["renameConversation"];
         trace?: never;
@@ -491,16 +474,12 @@ export interface paths {
         post?: never;
         /**
          * Delete a message from a conversation
-         * @description Soft-deletes an conversation message (human prompt or AI reply) in a conversation the caller owns: the row is kept with deletedAt set, and the conversation message is no longer returned or sent to the LLM as context. Returns 404 under the same conditions as PATCH. This endpoint requires authentication.
+         * @description Soft-deletes a conversation message (human prompt or AI reply) in a conversation the caller owns: the row is kept with deletedAt set, and the conversation message is no longer returned or sent to the LLM as context. Returns 404 when the conversation or conversation message does not exist, the conversation belongs to another user, or the conversation message has already been deleted. A successful deletion records an INFO event on the caller's host. The AI agent and MCP clients can call it as the deleteConversationMessage tool. This endpoint requires authentication.
          */
         delete: operations["deleteConversationMessage"];
         options?: never;
         head?: never;
-        /**
-         * Edit a prompt in a conversation
-         * @description Replaces the content of a human-issued conversation message in a conversation the caller owns and sets updatedAt. AI replies are not regenerated. Returns 404 when the conversation or conversation message does not exist, the conversation belongs to another user, or the conversation message has been deleted. This endpoint requires authentication.
-         */
-        patch: operations["editConversationMessage"];
+        patch?: never;
         trace?: never;
     };
     "/users/{userId}/hosts": {
@@ -606,7 +585,7 @@ export interface paths {
         put?: never;
         /**
          * Model Context Protocol server for AI clients
-         * @description Stateless Streamable HTTP MCP server (no session) for AI clients such as Claude, Cursor or Hermes. The body is one JSON-RPC 2.0 message (initialize, tools/list, tools/call, ping, ...), and the Accept header must list both application/json and text/event-stream. The tools are named after the operationIds of the implemented operations, except createConversation, deleteUser and the Auth and MFA operations: listUsers, getUser, updateUser, listHosts, updateHostStatus, listEventLogs, getEventLog, listMessages, sendMessage, deleteMessage, listConversations, listConversationMessages and deleteConversation. Each tool runs its operation as the caller, with the same validation, access rules and event logs, recorded on the MCP client's host and user agent. userId is optional on the account tools and means the caller when absent or blank; page defaults to 1, size to 20 and may not exceed 100. A malformed id argument answers Invalid parameter: <name>, and a missing required argument is rejected by the tool's input schema. A failed tool call is a 200 JSON-RPC result with isError true and the operation's error message as its text, while an unknown tool name or method answers a 200 JSON-RPC error object instead. Tool results are JSON text whose enum values are upper case. The AI agent of POST /conversations and POST /conversations/{conversationId} uses the same tools. GET /mcp is 405 because the server opens no event stream. This endpoint requires authentication.
+         * @description Stateless Streamable HTTP MCP server (no session) for AI clients such as Claude, Cursor or Hermes. The body is one JSON-RPC 2.0 message (initialize, tools/list, tools/call, ping, ...), and the Accept header must list both application/json and text/event-stream. The tools are named after the operationIds of the implemented operations, except createConversation, deleteUser and the Auth and MFA operations: listUsers, getUser, updateUser, listHosts, updateHostStatus, listEventLogs, getEventLog, listMessages, sendMessage, deleteMessage, listConversations, listConversationMessages, deleteConversation and deleteConversationMessage. Each tool runs its operation as the caller, with the same validation, access rules and event logs, recorded on the MCP client's host and user agent. userId is optional on the account tools and means the caller when absent or blank; page defaults to 1, size to 20 and may not exceed 100. A malformed id argument answers Invalid parameter: <name>, and a missing required argument is rejected by the tool's input schema. A failed tool call is a 200 JSON-RPC result with isError true and the operation's error message as its text, while an unknown tool name or method answers a 200 JSON-RPC error object instead. Tool results are JSON text whose enum values are upper case. The AI agent of POST /conversations and POST /conversations/{conversationId} uses the same tools. GET /mcp is 405 because the server opens no event stream. This endpoint requires authentication.
          */
         post: operations["mcp"];
         delete?: never;
@@ -727,6 +706,19 @@ export interface components {
             token: string;
             user: components["schemas"]["User"];
         };
+        UserListItem: {
+            /** Format: uuid */
+            id: string;
+            username: string;
+            firstName: string;
+            lastName: string;
+            role: components["schemas"]["UserRole"];
+            userStatus: components["schemas"]["UserStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt?: string | null;
+        };
         /**
          * @example {
          *       "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
@@ -779,7 +771,7 @@ export interface components {
          *     }
          */
         ChangePasswordInput: {
-            /** @description Current password for authentication; length counts Unicode characters */
+            /** @description Current password, or the unexpired temporary password from POST /auth/forgot-password; length counts Unicode characters */
             oldPassword: string;
             /** @description New password to set. Must contain an uppercase letter, a lowercase letter, a digit, and a special character; must not contain line breaks or other control characters; must differ from oldPassword; length counts Unicode characters */
             newPassword: string;
@@ -810,6 +802,18 @@ export interface components {
             /**
              * Format: email
              * @description Email of the locked account to unlock
+             */
+            email: string;
+        };
+        /**
+         * @example {
+         *       "email": "jdoe@example.com"
+         *     }
+         */
+        ForgotPasswordInput: {
+            /**
+             * Format: email
+             * @description Email of the account that forgot its password; trimmed and lower-cased before checks
              */
             email: string;
         };
@@ -1847,6 +1851,96 @@ export interface operations {
             };
         };
     };
+    forgotPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordInput"];
+            };
+        };
+        responses: {
+            /** @description Request accepted. Also returned, with nothing sent, for an unknown, unverified or locked account. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "message": "If an account uses this email, a temporary password has been sent to it"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MessageBody"];
+                };
+            };
+            /** @description Request body is missing or malformed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 400,
+                     *       "error": "BAD REQUEST",
+                     *       "message": "Request body is missing or malformed.",
+                     *       "timestamp": "2026-07-20T15:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The requesting host is banned from accessing the account */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 403,
+                     *       "error": "FORBIDDEN",
+                     *       "message": "Host <ip> is banned from accessing this account",
+                     *       "timestamp": "2026-07-20T15:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation failure on the email field */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description Failed to send the temporary password email */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": 500,
+                     *       "error": "INTERNAL SERVER ERROR",
+                     *       "message": "Failed to send temporary password email",
+                     *       "timestamp": "2026-07-20T15:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     showVerificationConfirmation: {
         parameters: {
             query?: never;
@@ -2198,7 +2292,7 @@ export interface operations {
     listUsers: {
         parameters: {
             query?: {
-                /** @description Optional filter by username, first name, last name, or email (partial, case-insensitive match; `_` and `.` match literally). Only letters, digits, dot, @, underscore, hyphen, space, and éèê are accepted. */
+                /** @description Optional filter by username, first name, or last name (partial, case-insensitive match; `_` and `.` match literally). Only letters, digits, dot, @, underscore, hyphen, space, and éèê are accepted. */
                 search?: string;
                 /** @description Sort order by account creation date. `asc` (default) lists oldest accounts first; `desc` reverses the order to list newest first. Any value other than `desc` is treated as `asc`. */
                 order?: "asc" | "desc";
@@ -2223,7 +2317,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @description The page's users, or `null` when no account matches */
-                        data?: components["schemas"]["User"][] | null;
+                        data?: components["schemas"]["UserListItem"][] | null;
                         meta?: components["schemas"]["Meta"];
                     };
                 };
@@ -2254,7 +2348,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description The caller is not a superuser (a guest, or a token without a role), or the token is bound to a different IP than the request's */
+            /** @description The token is bound to a different IP than the request's client IP. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3082,6 +3176,8 @@ export interface operations {
     listConversations: {
         parameters: {
             query?: {
+                /** @description Account whose conversations to list. Absent means the caller. Only a superuser may target another account (a guest's). */
+                userId?: string;
                 /** @description Optional filter by conversation title (partial, case-insensitive match; `_` and `.` match literally). Only letters, digits, dot, @, underscore, hyphen, space, and éèê are accepted. A conversation without a title never matches a search. */
                 search?: string;
                 /** @description Sort order by conversation creation date. `desc` (default) lists the newest conversations first; `asc` lists the oldest first. Any value other than `asc` is treated as `desc`. */
@@ -3092,9 +3188,7 @@ export interface operations {
                 size?: number;
             };
             header?: never;
-            path: {
-                userId: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -3138,7 +3232,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description A guest targeted another account, a superuser targeted another superuser, the token carries no role or an unknown one, the token is bound to a different IP than the request's, the caller's account is locked or unverified, or the caller's IP is banned for this account */
+            /** @description A guest passed another account's `userId`, a superuser passed another superuser's, the token carries no role or an unknown one, the token is bound to a different IP than the request's, the caller's account is locked or unverified, or the caller's IP is banned for this account */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3351,6 +3445,8 @@ export interface operations {
     listConversationMessages: {
         parameters: {
             query?: {
+                /** @description Account that owns the conversation. Absent means the caller. Only a superuser may target another account (a guest's). */
+                userId?: string;
                 /** @description Sort order by conversation message creation date. `asc` (default) lists the oldest message first; `desc` lists the newest first. Any value other than `desc` is treated as `asc`. */
                 order?: "asc" | "desc";
                 /** @description Page number (1-indexed) */
@@ -3360,7 +3456,6 @@ export interface operations {
             };
             header?: never;
             path: {
-                userId: string;
                 conversationId: string;
             };
             cookie?: never;
@@ -3433,7 +3528,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description A guest targeted another account, a superuser targeted another superuser, the token carries no role or an unknown one, the token is bound to a different IP than the request's, the caller's account is locked or unverified, or the caller's IP is banned for this account */
+            /** @description A guest passed another account's `userId`, a superuser passed another superuser's, the token carries no role or an unknown one, the token is bound to a different IP than the request's, the caller's account is locked or unverified, or the caller's IP is banned for this account */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3507,6 +3602,15 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            /** @description The token is bound to a different IP than the request's, the caller's account is locked or unverified, or the caller's IP is banned for this account */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             404: components["responses"]["ConversationNotFound"];
             /** @description Validation failure */
             422: {
@@ -3636,6 +3740,15 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            /** @description The token is bound to a different IP than the request's, the caller's account is locked or unverified, or the caller's IP is banned for this account */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             404: components["responses"]["ConversationNotFound"];
             /** @description Validation failure */
             422: {
@@ -3668,41 +3781,8 @@ export interface operations {
                 };
                 content?: never;
             };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["ConversationMessageNotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    editConversationMessage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                conversationId: string;
-                messageId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConversationMessageInput"];
-            };
-        };
-        responses: {
-            /** @description Conversation message edited */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConversationMessage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["ConversationMessageNotFound"];
-            /** @description Validation failure */
-            422: {
+            /** @description conversationId or messageId is not a valid UUID */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3710,6 +3790,8 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["ConversationMessageNotFound"];
             429: components["responses"]["TooManyRequests"];
         };
     };

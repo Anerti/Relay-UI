@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { currentUserId } from '../api/client'
 import { hostsQuery } from '../api/hosts'
+import { cachedUser } from '../api/users'
 import type { S } from '../api/types'
 import DashShell, { AiTag, Avatar, Composer, focusRing, heading, SeverityMark, When } from '../components/DashShell'
 import { CONVERSATION_MESSAGES, CONVERSATIONS, ME, MESSAGES, MOCK_AI_REPLY, PEOPLE, threads, USERS } from './dashboardData'
@@ -10,6 +11,7 @@ import { ago, dayLabel, newer } from './format'
 import Profile from './Profile'
 import { isProfileSection } from './profileSections'
 import Security from './Security'
+import Users from './Users'
 
 const SUGGESTIONS = ['Who is waiting on my reply?', 'Summarize my week', 'Any suspicious sign-ins?']
 const THINK_MS = 900
@@ -82,58 +84,6 @@ function StatuePage({ slot, children }: { slot: RefObject<HTMLDivElement | null>
   )
 }
 
-function Users() {
-  const [query, setQuery] = useState('')
-  const q = query.trim().toLowerCase()
-  const shown = USERS.filter((u) => !q || `${u.firstName} ${u.lastName} ${u.username}`.toLowerCase().includes(q))
-
-  return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-baseline justify-between gap-4">
-        <h1 className="text-3xl font-bold italic">Users</h1>
-        <span className="text-sm text-stone-500">{USERS.length} on Relay</span>
-      </div>
-      <label className="block">
-        <span className="sr-only">Search users</span>
-        <input
-          type="search"
-          value={query}
-          placeholder="Search by name or username"
-          onChange={(e) => setQuery(e.target.value)}
-          className="w-full border-b border-stone-800 bg-transparent py-1.5 caret-gold outline-none placeholder:text-stone-600 focus:border-gold"
-        />
-      </label>
-      <ul className="divide-y divide-stone-800">
-        {shown.map((u) => (
-          <li key={u.id} className="flex items-center gap-4 py-3">
-            <Avatar name={`${u.firstName} ${u.lastName}`} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate">
-                {u.firstName} {u.lastName}
-              </span>
-              <span className="block truncate text-sm text-stone-500">
-                @{u.username} · joined {ago(u.createdAt)}
-              </span>
-            </span>
-            {u.userStatus !== 'active' && <span className="text-sm text-red-300">{u.userStatus}</span>}
-            {u.id === ME.id ? (
-              <span className="w-24 text-center text-sm text-stone-500">you</span>
-            ) : (
-              <Link
-                to={`/dashboard?dm=${u.id}`}
-                className={`w-24 border border-stone-600 py-1 text-center text-sm transition-colors hover:border-gold hover:text-gold ${focusRing}`}
-              >
-                Message
-              </Link>
-            )}
-          </li>
-        ))}
-        {shown.length === 0 && <li className="py-3 text-sm text-stone-500">No matching users.</li>}
-      </ul>
-    </div>
-  )
-}
-
 export default function Dashboard() {
   const { view, sub, id, log } = useParams()
   const [params, setParams] = useSearchParams()
@@ -142,6 +92,8 @@ export default function Dashboard() {
   const [turns, setTurns] = useState(CONVERSATION_MESSAGES)
   const [writing, setWriting] = useState<Record<string, boolean>>({})
   const [queries, setQueries] = useState({ dm: '', ai: '' })
+  const [contacts, setContacts] = useState<Record<string, S['UserListItem']>>({})
+  const client = useQueryClient()
   const slot = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
   const userId = currentUserId()
@@ -150,13 +102,16 @@ export default function Dashboard() {
 
   const isAi = view === 'ai'
   const dm = params.get('dm')
+  const contact = dm && !PEOPLE[dm] && dm !== userId ? (contacts[dm] ?? cachedUser(client, userId, dm)) : undefined
+  const known = contact ? { ...contacts, [contact.id]: contact } : contacts
+  const names: Record<string, string> = { ...PEOPLE, ...Object.fromEntries(Object.values(known).map((u) => [u.id, `${u.firstName} ${u.lastName}`])) }
   const sel: Selection = isAi
     ? sub === 'new'
       ? { kind: 'new' }
       : sub && convs.some((c) => c.id === sub)
         ? { kind: 'ai', id: sub }
         : null
-    : dm && PEOPLE[dm] && dm !== ME.id
+    : dm && names[dm] && dm !== ME.id && dm !== userId
       ? { kind: 'dm', id: dm }
       : null
   const open = (s: Selection) =>
@@ -165,13 +120,14 @@ export default function Dashboard() {
   const section = isAi ? 'ai' : 'dm'
   const query = queries[section]
   const q = query.trim().toLowerCase()
-  const shownThreads = threads(messages).filter((t) => !q || t.name.toLowerCase().includes(q) || t.last.content.toLowerCase().includes(q))
+  const shownThreads = threads(messages, ME.id, names).filter((t) => !q || t.name.toLowerCase().includes(q) || t.last.content.toLowerCase().includes(q))
   const shownConvs = [...convs]
     .sort((a, b) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt))
     .filter((c) => !q || c.title.toLowerCase().includes(q))
   const busy = (key: string, on: boolean) => setWriting((w) => ({ ...w, [key]: on }))
 
   function send(userId: string, content: string, issuer: S['MessageIssuer'] = 'human', replyTo: string | null = null) {
+    if (contact && !contacts[contact.id]) setContacts(known)
     setMessages((m) => [{ id: `local-${Date.now()}`, senderId: ME.id, receiverId: userId, replyTo, issuer, content, createdAt: now(), updatedAt: null }, ...m])
   }
 
@@ -207,12 +163,12 @@ export default function Dashboard() {
   let pane
   let about
   if (sel?.kind === 'dm') {
-    const name = PEOPLE[sel.id]
+    const name = names[sel.id]
     const thread = messages.filter((m) => m.senderId === sel.id || m.receiverId === sel.id).sort(newer).reverse()
     const last = thread.at(-1)
     const key = `dm:${sel.id}`
     const awaiting = last && last.senderId === sel.id && !writing[key]
-    const user = USERS.find((u) => u.id === sel.id)
+    const user = USERS.find((u) => u.id === sel.id) ?? known[sel.id]
     const date = (iso: string) => new Date(iso).toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric' })
     const facts: [string, string][] = [
       ['Member since', user ? date(user.createdAt) : 'unknown'],
@@ -331,13 +287,13 @@ export default function Dashboard() {
 
   if (view && !['security', 'profile', 'users', 'ai'].includes(view)) return <Navigate to="/dashboard" replace />
   if (view === 'profile' && sub && !isProfileSection(sub)) return <Navigate to="/dashboard/profile" replace />
-  if ((sub && view !== 'security' && view !== 'profile' && !isAi) || (id && view !== 'security') || (log && (view !== 'security' || sub !== 'activity')))
+  if ((sub && view !== 'security' && view !== 'profile' && view !== 'users' && !isAi) || (id && view !== 'security') || (log && (view !== 'security' || sub !== 'activity')))
     return <Navigate to={`/dashboard/${view ?? ''}`} replace />
   if (view && !isAi)
     return (
       <DashShell statueSlot={slot} statueKey="page" flagged={banned}>
         <StatuePage slot={slot}>
-          {view === 'security' ? <Security sub={sub} id={id} log={log} /> : view === 'users' ? <Users /> : <Profile />}
+          {view === 'security' ? <Security sub={sub} id={id} log={log} /> : view === 'users' ? <Users userId={userId} selected={sub} /> : <Profile />}
         </StatuePage>
       </DashShell>
     )
@@ -401,7 +357,7 @@ export default function Dashboard() {
                       <li key={t.userId}>
                         <button
                           type="button"
-                          disabled={!PEOPLE[t.userId]}
+                          disabled={!names[t.userId]}
                           onClick={() => open({ kind: 'dm', id: t.userId })}
                           className={`${rowClass(sel?.kind === 'dm' && sel.id === t.userId)} disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent`}
                         >

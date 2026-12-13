@@ -1,5 +1,42 @@
-import { api, unreachable } from './client'
+import type { QueryClient } from '@tanstack/react-query'
+import { api, pageOf, unreachable, type Listing } from './client'
 import type { components } from './schema'
+
+type UserListing = Listing & { role?: components['schemas']['UserRole']; search?: string }
+
+export const usersKey = (userId: string | null, query: UserListing = {}) =>
+  ['users', userId, query.role ?? 'guest', query.search ?? '', query.order ?? 'desc', query.page ?? 1, query.size ?? null] as const
+
+export const usersQuery = (userId: string | null, query: UserListing = {}) => ({
+  queryKey: usersKey(userId, query),
+  queryFn: () => listUsers(query),
+  enabled: !!userId,
+})
+
+export const cachedUser = (client: QueryClient, userId: string | null, id: string): components['schemas']['UserListItem'] | undefined =>
+  client.getQueryData<components['schemas']['User']>(['user', id]) ??
+  client
+    .getQueriesData<{ data: components['schemas']['UserListItem'][] }>({ queryKey: ['users', userId] })
+    .flatMap(([, page]) => page?.data ?? [])
+    .find((user) => user.id === id)
+
+export function cachedNeighbours(client: QueryClient, userId: string | null, id: string) {
+  const page =
+    client
+      .getQueryCache()
+      .findAll({ queryKey: ['users', userId] })
+      .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
+      .map((query) => (query.state.data as { data: components['schemas']['UserListItem'][] } | undefined)?.data ?? [])
+      .find((users) => users.some((user) => user.id === id)) ?? []
+  const index = page.findIndex((user) => user.id === id)
+  return index < 0 ? {} : { prev: page[index - 1], next: page[index + 1] }
+}
+
+export async function listUsers(query: UserListing = {}) {
+  const { data, error, response } = await api.GET('/users', { params: { query } }).catch(unreachable)
+  if (!response.ok || !data) throw new Error(error?.message || 'Could not load users. Try again.')
+  return pageOf(data.data, data.meta)
+}
 
 const normalized = (body: components['schemas']['UpdateUserInput']) => ({
   username: body.username?.trim(),

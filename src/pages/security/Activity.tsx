@@ -4,10 +4,11 @@ import { currentUserId } from '../../api/client'
 import { hostLogsKey, listEventLogs } from '../../api/hosts'
 import { actionButton } from '../../components/actionButton'
 import FormError from '../../components/FormError'
+import Pager from '../../components/Pager'
 import { plural } from '../format'
 import { lastPage, sortedHosts, type Host } from '../securityData'
 import EventList from './EventList'
-import { BASE, Order, PAGE_SIZE, Pager, Pick } from './parts'
+import { BASE, Order, PAGE_SIZE, Pick } from './parts'
 
 export default function Activity({ host, hosts, current }: { host: Host; hosts: Host[]; current?: string }) {
   const userId = currentUserId()
