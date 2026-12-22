@@ -16,7 +16,7 @@ export const unreachable = (): never => {
 
 type Meta = components['schemas']['Meta']
 
-type Page<T> = { data: T[]; meta: Meta }
+export type Page<T> = { data: T[]; meta: Meta }
 
 export type Listing = { order?: 'asc' | 'desc'; page?: number; size?: number }
 

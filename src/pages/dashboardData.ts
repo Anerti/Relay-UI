@@ -45,33 +45,7 @@ export const MESSAGES: S['Message'][] = [
   msg('t1', 'u-theo', 'u-me', 'Sent you the photos from Delphi. The light at the theatre was unreal.', DAY * 2),
 ]
 
-export const CONVERSATIONS: S['Conversation'][] = [
-  { id: 'c1', title: 'Planning a weekend in Delphi', createdAt: minsAgo(HOUR * 5), updatedAt: minsAgo(25) },
-  { id: 'c2', title: 'Summarize my sign-in activity', createdAt: minsAgo(HOUR * 26), updatedAt: null },
-  { id: 'c3', title: 'Rewrite the onboarding email', createdAt: minsAgo(DAY * 4), updatedAt: minsAgo(DAY * 3) },
-]
-
-const turn = (id: string, conversationId: string, issuer: S['MessageIssuer'], content: string, mins: number) =>
-  ({ id, conversationId, issuer, content, createdAt: minsAgo(mins), updatedAt: null }) satisfies S['ConversationMessage']
-
-export const CONVERSATION_MESSAGES: Record<string, S['ConversationMessage'][]> = {
-  c1: [
-    turn('c1a', 'c1', 'human', 'I have a free weekend in late March. Plan two days in Delphi from Athens, by bus.', HOUR * 5),
-    turn('c1b', 'c1', 'agent', 'Day 1: take the morning bus from Liossion station (about three hours), visit the museum first, then the sanctuary before the crowds. Day 2: walk down to the Athena Pronaia tholos at sunrise and catch the afternoon bus back.', HOUR * 5),
-    turn('c1c', 'c1', 'human', 'Where should we eat?', 26),
-    turn('c1d', 'c1', 'agent', 'Stay in Delphi town: the terraces on the main street look over the olive valley to the gulf. Book ahead for Saturday dinner.', 25),
-  ],
-  c2: [
-    turn('c2a', 'c2', 'human', 'Summarize my sign-in activity this week.', HOUR * 26),
-    turn('c2b', 'c2', 'agent', 'You signed in from two hosts, both authorized. A third host, 185.220.101.4, failed to sign in and was banned six days ago. Nothing else needs your attention.', HOUR * 26),
-  ],
-  c3: [
-    turn('c3a', 'c3', 'human', 'Rewrite our onboarding email to sound warmer.', DAY * 4),
-    turn('c3b', 'c3', 'agent', 'Welcome aboard! We are glad you are here. Your account is ready: confirm your email and you can start messaging right away.', DAY * 3),
-  ],
-}
-
-export const MOCK_AI_REPLY = 'This is a placeholder reply: the dashboard is not connected to the backend yet.'
+export const MOCK_AI_REPLY = 'This is a placeholder reply: direct messages are not connected to the backend yet.'
 
 export function threads(messages: S['Message'][], me = ME.id, names = PEOPLE) {
   const last = new Map<string, S['Message']>()

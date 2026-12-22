@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentHost, defaultHost, lastPage, newestHost, paged, sortedHosts, verdict, type Host } from '../src/pages/securityData'
+import { currentHost, defaultHost, newestHost, paged, sortedHosts, verdict, type Host } from '../src/pages/securityData'
 
 const host = (id: string, lastSeenAt: string, status: Host['status'] = 'authorized'): Host => ({
   id,
@@ -92,17 +92,6 @@ describe('verdict', () => {
   it('counts banned hosts as handled', () => {
     const s = verdict([host('a', '2026-07-20T12:00:00Z'), host('b', '2026-07-20T14:00:00Z', 'banned')])
     expect(s).toMatchObject({ title: 'Handled', line: '1 host banned and blocked from signing in.', stats: { trusted: 1, banned: 1, total: 2 } })
-  })
-})
-
-describe('lastPage', () => {
-  it('rounds the total up into pages', () => {
-    expect(lastPage({ page: 1, size: 20, total: 41 })).toBe(3)
-  })
-
-  it('keeps an empty or missing page at one', () => {
-    expect(lastPage({ page: 1, size: 20, total: 0 })).toBe(1)
-    expect(lastPage()).toBe(1)
   })
 })
 
