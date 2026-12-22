@@ -54,6 +54,7 @@ export default function StatueField({
   const ref = useRef<HTMLCanvasElement>(null)
   const poseRef = useRef(pose)
   const morphTo = useRef<(p: number) => void>(undefined)
+  const syncSlot = useRef<() => void>(() => {})
 
   useEffect(() => {
     const canvas = ref.current!
@@ -368,10 +369,25 @@ export default function StatueField({
     const onLeave = () => (mouse = false)
 
     const resize = new ResizeObserver(() => load() || relayout())
+    let observedSlot: HTMLElement | null = null
+    const attachSlot = () => {
+      const current = slot?.current ?? null
+      if (current === observedSlot) return
+      if (observedSlot) resize.unobserve(observedSlot)
+      observedSlot = current
+      if (current) {
+        resize.observe(current)
+        if (!load() && ready) relayout()
+      } else if (ready) {
+        layout()
+        draw()
+      }
+    }
 
     morphTo.current = (p) => morph(p)
+    syncSlot.current = attachSlot
     resize.observe(canvas)
-    if (slot?.current) resize.observe(slot.current)
+    attachSlot()
     window.addEventListener('pointermove', onPointer)
     document.documentElement.addEventListener('pointerleave', onLeave)
 
@@ -379,10 +395,15 @@ export default function StatueField({
       alive = false
       cancelAnimationFrame(frame)
       resize.disconnect()
+      syncSlot.current = () => {}
       window.removeEventListener('pointermove', onPointer)
       document.documentElement.removeEventListener('pointerleave', onLeave)
     }
   }, [slot, poses])
+
+  useEffect(() => {
+    syncSlot.current()
+  })
 
   useEffect(() => {
     if (poseRef.current === pose) return

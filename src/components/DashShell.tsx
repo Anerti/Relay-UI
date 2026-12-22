@@ -5,6 +5,7 @@ import statueUrl from '../assets/athena.webp'
 import { ago, initials, plural } from '../pages/format'
 import { severityMark } from './severity'
 import ApiStatus from './ApiStatus'
+import FormError from './FormError'
 import GreekBorder from './GreekBorder'
 import Meander from './Meander'
 import StatueField from './StatueField'
@@ -151,61 +152,99 @@ export function SeverityMark({ severity }: { severity: S['EventLogSeverity'] }) 
 type ComposerProps = {
   label: string
   placeholder: string
-  onSend: (text: string) => void
+  onSend: (text: string) => void | Promise<void>
   large?: boolean
+  wide?: boolean
   autoFocus?: boolean
   disabled?: boolean
+  value?: string
+  onValueChange?: (text: string) => void
+  error?: string
 }
 
-export function Composer({ label, placeholder, onSend, large = false, autoFocus = false, disabled = false }: ComposerProps) {
+export function Composer({
+  label,
+  placeholder,
+  onSend,
+  large = false,
+  wide = false,
+  autoFocus = false,
+  disabled = false,
+  value,
+  onValueChange,
+  error,
+}: ComposerProps) {
   const id = useId()
-  const [text, setText] = useState('')
+  const [internal, setInternal] = useState('')
+  const [sending, setSending] = useState(false)
+  const text = value ?? internal
+  const busy = disabled || sending
 
-  function send() {
-    if (disabled || !text.trim()) return
-    onSend(text)
-    setText('')
+  function change(next: string) {
+    if (value === undefined) setInternal(next)
+    onValueChange?.(next)
+  }
+
+  async function send() {
+    if (busy || !text.trim()) return
+    setSending(true)
+    try {
+      await onSend(text)
+      change('')
+    } catch {
+      return
+    } finally {
+      setSending(false)
+    }
   }
 
   return (
     <form
       data-no-motes
-      onSubmit={(e) => {
-        e.preventDefault()
-        send()
+      aria-busy={busy}
+      onSubmit={(event) => {
+        event.preventDefault()
+        void send()
       }}
     >
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
-      <div className="flex items-end gap-4">
+      <div className={`mx-auto flex w-full ${wide ? 'max-w-none' : 'max-w-3xl'} items-end gap-4`}>
         <textarea
           id={id}
+          name="message"
           rows={1}
           value={text}
           autoFocus={autoFocus}
+          autoComplete="off"
+          readOnly={busy}
           placeholder={placeholder}
-          aria-describedby={`${id}-hint`}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault()
-              send()
+          aria-describedby={`${id}-hint${error ? ` ${id}-error` : ''}`}
+          onChange={(event) => change(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && !window.matchMedia('(pointer: coarse)').matches) {
+              event.preventDefault()
+              void send()
             }
           }}
-          className={`field-sizing-content max-h-40 w-full resize-none border-b border-stone-700 bg-transparent py-2 caret-gold outline-none transition-colors placeholder:text-stone-600 hover:border-stone-500 focus:border-gold ${large ? 'text-2xl' : 'text-lg'}`}
+          className={`field-sizing-content max-h-40 min-h-11 w-full resize-none border-b border-stone-700 bg-transparent py-2 caret-gold outline-none transition-colors placeholder:text-stone-600 hover:border-stone-500 focus:border-gold read-only:text-stone-400 ${large ? 'text-2xl' : 'text-lg'}`}
         />
         <button
           type="submit"
-          disabled={disabled || !text.trim()}
-          className={`cursor-pointer pb-2 text-lg font-bold italic transition-colors hover:text-gold disabled:cursor-default disabled:text-stone-600 ${focusRing}`}
+          disabled={busy || !text.trim()}
+          className={`min-h-11 cursor-pointer pb-2 text-lg font-bold italic transition-colors hover:text-gold disabled:cursor-default disabled:text-stone-600 ${focusRing}`}
         >
-          Send
+          {busy ? 'Sending…' : 'Send'}
         </button>
       </div>
       <p id={`${id}-hint`} className="sr-only">
-        Press Enter to send, Shift+Enter for a new line.
+        <span className="max-sm:hidden">Press Enter to send, Shift+Enter for a new line.</span>
+        <span className="sm:hidden">Use Send to submit. Enter adds a new line.</span>
       </p>
+      <div id={`${id}-error`} className={`mx-auto w-full ${wide ? 'max-w-none' : 'max-w-3xl'}`}>
+        <FormError message={error} compact />
+      </div>
     </form>
   )
 }

@@ -1,72 +1,31 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { currentUserId } from '../api/client'
 import { hostsQuery } from '../api/hosts'
 import { cachedUser } from '../api/users'
 import type { S } from '../api/types'
 import DashShell, { AiTag, Avatar, Composer, focusRing, heading, SeverityMark, When } from '../components/DashShell'
-import { CONVERSATION_MESSAGES, CONVERSATIONS, ME, MESSAGES, MOCK_AI_REPLY, PEOPLE, threads, USERS } from './dashboardData'
-import { ago, dayLabel, newer } from './format'
+import Thread from '../components/Thread'
+import AiConversation from './ai/AiConversation'
+import AiHome from './ai/AiHome'
+import AiList from './ai/AiList'
+import { ME, MESSAGES, MOCK_AI_REPLY, PEOPLE, threads, USERS } from './dashboardData'
+import { ago, newer } from './format'
 import Profile from './Profile'
 import { isProfileSection } from './profileSections'
 import Security from './Security'
 import Users from './Users'
 
-const SUGGESTIONS = ['Who is waiting on my reply?', 'Summarize my week', 'Any suspicious sign-ins?']
 const THINK_MS = 900
 
 type Selection = { kind: 'dm' | 'ai'; id: string } | { kind: 'new' } | null
-type Line = { id: string; mine: boolean; ai: boolean; content: string; at: string }
 
 const now = () => new Date().toISOString()
-const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' })
 const rowClass = (active: boolean) =>
   `flex w-full cursor-pointer items-center gap-3 border-l-2 px-4 py-3 text-left transition-colors ${focusRing} ${
     active ? 'border-gold bg-stone-900' : 'border-transparent hover:bg-stone-900/60'
   }`
-
-function Thread({ lines, writing }: { lines: Line[]; writing: boolean }) {
-  const list = useRef<HTMLOListElement>(null)
-  useEffect(() => {
-    list.current?.scrollTo({ top: list.current.scrollHeight })
-  }, [lines.length, writing])
-
-  return (
-    <ol ref={list} role="log" aria-label="Messages" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-6 [&>:first-child]:mt-auto">
-      {lines.map((l, i) => {
-        const day = dayLabel(l.at)
-        return (
-          <Fragment key={l.id}>
-            {day !== (i > 0 && dayLabel(lines[i - 1].at)) && (
-              <li className={`flex items-center gap-4 py-2 ${heading}`}>
-                <span aria-hidden className="h-px flex-1 bg-stone-800" />
-                {day}
-                <span aria-hidden className="h-px flex-1 bg-stone-800" />
-              </li>
-            )}
-            <li className={`flex max-w-[80%] flex-col gap-1 ${l.mine ? 'items-end self-end text-right' : 'items-start'}`}>
-              <p className={`px-4 py-2 text-lg leading-relaxed whitespace-pre-wrap ${l.mine ? 'border-r-2 border-gold/60' : 'border-l-2 border-stone-600'}`}>
-                {l.content}
-              </p>
-              <span className="flex items-center gap-2 px-4">
-                {l.ai && <AiTag />}
-                <time dateTime={l.at} className="text-sm text-stone-500">
-                  {timeOf(l.at)}
-                </time>
-              </span>
-            </li>
-          </Fragment>
-        )
-      })}
-      {writing && (
-        <li className="self-end border-r-2 border-gold/30 px-4 py-2 text-stone-400 italic">
-          The AI is writing<span className="animate-pulse">…</span>
-        </li>
-      )}
-    </ol>
-  )
-}
 
 function StatuePage({ slot, children }: { slot: RefObject<HTMLDivElement | null>; children: ReactNode }) {
   const { pathname } = useLocation()
@@ -88,10 +47,9 @@ export default function Dashboard() {
   const { view, sub, id, log } = useParams()
   const [params, setParams] = useSearchParams()
   const [messages, setMessages] = useState(MESSAGES)
-  const [convs, setConvs] = useState(CONVERSATIONS)
-  const [turns, setTurns] = useState(CONVERSATION_MESSAGES)
   const [writing, setWriting] = useState<Record<string, boolean>>({})
-  const [queries, setQueries] = useState({ dm: '', ai: '' })
+  const [query, setQuery] = useState('')
+  const [hiddenListFor, setHiddenListFor] = useState<string | null>(null)
   const [contacts, setContacts] = useState<Record<string, S['UserListItem']>>({})
   const client = useQueryClient()
   const slot = useRef<HTMLDivElement>(null)
@@ -108,22 +66,20 @@ export default function Dashboard() {
   const sel: Selection = isAi
     ? sub === 'new'
       ? { kind: 'new' }
-      : sub && convs.some((c) => c.id === sub)
+      : sub
         ? { kind: 'ai', id: sub }
         : null
     : dm && names[dm] && dm !== ME.id && dm !== userId
       ? { kind: 'dm', id: dm }
       : null
+  const aiParams = params.toString()
+  const aiHome = `/dashboard/ai${aiParams ? `?${aiParams}` : ''}`
+  const hideList = isAi && sel?.kind === 'ai' && hiddenListFor === sel.id
   const open = (s: Selection) =>
-    s?.kind === 'dm' ? setParams({ dm: s.id }) : navigate(s ? `/dashboard/ai/${s.kind === 'new' ? 'new' : s.id}` : isAi ? '/dashboard/ai' : '/dashboard')
+    s?.kind === 'dm' ? setParams({ dm: s.id }) : navigate(s ? `/dashboard/ai/${s.kind === 'new' ? 'new' : s.id}` : isAi ? aiHome : '/dashboard')
 
-  const section = isAi ? 'ai' : 'dm'
-  const query = queries[section]
   const q = query.trim().toLowerCase()
   const shownThreads = threads(messages, ME.id, names).filter((t) => !q || t.name.toLowerCase().includes(q) || t.last.content.toLowerCase().includes(q))
-  const shownConvs = [...convs]
-    .sort((a, b) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt))
-    .filter((c) => !q || c.title.toLowerCase().includes(q))
   const busy = (key: string, on: boolean) => setWriting((w) => ({ ...w, [key]: on }))
 
   function send(userId: string, content: string, issuer: S['MessageIssuer'] = 'human', replyTo: string | null = null) {
@@ -139,23 +95,8 @@ export default function Dashboard() {
     }, THINK_MS)
   }
 
-  function ask(text: string, existing?: string) {
-    const id = existing ?? `local-${Date.now()}`
-    const human: S['ConversationMessage'] = { id: `${id}-${Date.now()}`, conversationId: id, issuer: 'human', content: text, createdAt: now(), updatedAt: null }
-    if (!existing) setConvs((c) => [{ id, title: text.trim().slice(0, 100), createdAt: now(), updatedAt: null }, ...c])
-    setTurns((t) => ({ ...t, [id]: [...(t[id] ?? []), human] }))
-    busy(`ai:${id}`, true)
-    if (!existing) open({ kind: 'ai', id })
-    setTimeout(() => {
-      const agent = { ...human, id: `${human.id}-r`, issuer: 'agent' as const, content: MOCK_AI_REPLY, createdAt: now() }
-      setTurns((t) => ({ ...t, [id]: [...(t[id] ?? []), agent] }))
-      setConvs((c) => c.map((x) => (x.id === id ? { ...x, updatedAt: agent.createdAt } : x)))
-      busy(`ai:${id}`, false)
-    }, THINK_MS)
-  }
-
   const back = (
-    <button type="button" onClick={() => open(null)} className={`cursor-pointer whitespace-nowrap text-stone-400 hover:text-gold lg:hidden ${focusRing}`}>
+    <button type="button" onClick={() => open(null)} className={`min-h-11 cursor-pointer whitespace-nowrap text-stone-400 hover:text-gold lg:hidden ${focusRing}`}>
       ← Back
     </button>
   )
@@ -220,21 +161,15 @@ export default function Dashboard() {
       </>
     )
   } else if (sel?.kind === 'ai') {
-    const conv = convs.find((c) => c.id === sel.id)!
-    const key = `ai:${sel.id}`
     pane = (
-      <>
-        <div className="flex items-baseline gap-4 border-b border-stone-800 pb-4">
-          {back}
-          <h1 className="truncate text-2xl font-bold italic">{conv.title}</h1>
-        </div>
-        <Thread
-          key={sel.id}
-          writing={!!writing[key]}
-          lines={(turns[sel.id] ?? []).map((t) => ({ id: t.id, mine: t.issuer === 'human', ai: t.issuer === 'agent', content: t.content, at: t.createdAt }))}
-        />
-        <Composer key={sel.id} autoFocus disabled={!!writing[key]} label="Ask a follow-up" placeholder="Ask a follow-up…" onSend={(t) => ask(t, sel.id)} />
-      </>
+      <AiConversation
+        key={sel.id}
+        userId={userId}
+        conversationId={sel.id}
+        back={back}
+        sidebarHidden={hideList}
+        onToggleSidebar={() => setHiddenListFor((current) => (current === sel.id ? null : sel.id))}
+      />
     )
   } else if (!isAi) {
     pane = (
@@ -256,33 +191,7 @@ export default function Dashboard() {
       </div>
     )
   } else {
-    pane = (
-      <div className="relative flex min-h-0 flex-1 flex-col justify-end">
-        <div className="flex">{back}</div>
-        <div aria-hidden ref={slot} className="min-h-0 flex-1" />
-        <div data-no-motes className="relative mx-auto w-full max-w-xl pt-4">
-          <h1 className="text-center text-3xl">
-            <span className="font-title">Ask </span>
-            <span className="font-bold italic">anything.</span>
-          </h1>
-          <p className="mt-2 text-center text-stone-400">The AI can read your messages, hosts and activity to answer.</p>
-          <ul className="my-6 flex flex-wrap justify-center gap-2">
-            {SUGGESTIONS.map((s) => (
-              <li key={s}>
-                <button
-                  type="button"
-                  onClick={() => ask(s)}
-                  className={`cursor-pointer border border-stone-700 px-3 py-1 text-sm text-stone-300 transition-colors hover:border-gold hover:text-gold ${focusRing}`}
-                >
-                  {s}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <Composer autoFocus={sel?.kind === 'new'} label="Ask the AI" placeholder="Plan my week, summarize my inbox…" onSend={(t) => ask(t)} large />
-        </div>
-      </div>
-    )
+    pane = <AiHome userId={userId} isNew={sel?.kind === 'new'} back={back} slot={slot} />
   }
 
   if (view && !['security', 'profile', 'users', 'ai'].includes(view)) return <Navigate to="/dashboard" replace />
@@ -301,54 +210,31 @@ export default function Dashboard() {
   return (
     <DashShell statueSlot={slot} statueKey={sel ? 'thread' : `${view ?? 'messages'}-home`} flagged={banned}>
       <main
-        className={`relative grid min-h-0 w-full flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] pb-8 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-12 lg:px-16 ${about ? 'xl:grid-cols-[20rem_minmax(0,1fr)_18rem]' : ''}`}
+        className={`relative grid min-h-0 w-full flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] pb-8 lg:gap-12 lg:px-16 ${hideList ? 'lg:grid-cols-[minmax(0,1fr)]' : 'lg:grid-cols-[20rem_minmax(0,1fr)]'} ${about ? 'xl:grid-cols-[20rem_minmax(0,1fr)_18rem]' : ''}`}
       >
-        <aside className={`${sel ? 'hidden lg:flex' : 'flex'} min-h-0 flex-col px-2 lg:px-0`}>
+        <aside className={`${hideList ? 'hidden' : sel ? 'hidden lg:flex' : 'flex'} min-h-0 flex-col px-2 lg:px-0`}>
           {isAi ? (
-            <button
-              type="button"
-              onClick={() => open({ kind: 'new' })}
-              className={`mx-4 cursor-pointer border border-gold/40 py-2 text-lg font-bold italic transition-colors hover:border-gold hover:text-gold ${focusRing}`}
-            >
-              New AI chat
-            </button>
+            <AiList userId={userId} selected={sel?.kind === 'ai' ? sel.id : undefined} />
           ) : (
-            <Link
-              to="/dashboard/users"
-              className={`mx-4 border border-gold/40 py-2 text-center text-lg font-bold italic transition-colors hover:border-gold hover:text-gold ${focusRing}`}
-            >
-              New message
-            </Link>
-          )}
-          <label className="mx-4 mt-4 block">
-            <span className="sr-only">{isAi ? 'Search AI chats' : 'Search messages'}</span>
-            <input
-              type="search"
-              value={query}
-              placeholder={isAi ? 'Search AI chats' : 'Search messages'}
-              onChange={(e) => setQueries((qs) => ({ ...qs, [section]: e.target.value }))}
-              className="w-full border-b border-stone-800 bg-transparent py-1.5 caret-gold outline-none placeholder:text-stone-600 focus:border-gold"
-            />
-          </label>
+            <>
+              <Link
+                to="/dashboard/users"
+                className={`mx-4 border border-gold/40 py-2 text-center text-lg font-bold italic transition-colors hover:border-gold hover:text-gold ${focusRing}`}
+              >
+                New message
+              </Link>
+              <label className="mx-4 mt-4 block">
+                <span className="sr-only">Search messages</span>
+                <input
+                  type="search"
+                  value={query}
+                  placeholder="Search messages"
+                  onChange={(event) => setQuery(event.target.value)}
+                  className="w-full border-b border-stone-800 bg-transparent py-1.5 caret-gold outline-none placeholder:text-stone-600 focus:border-gold"
+                />
+              </label>
 
-          <div className="mt-2 min-h-0 flex-1 overflow-y-auto">
-            {isAi ? (
-              <>
-                <h2 className={`mt-6 mb-2 px-4 ${heading}`}>Conversations</h2>
-                <ul>
-                  {shownConvs.map((c) => (
-                    <li key={c.id}>
-                      <button type="button" onClick={() => open({ kind: 'ai', id: c.id })} className={rowClass(sel?.kind === 'ai' && sel.id === c.id)}>
-                        <span className="min-w-0 flex-1 truncate italic">{c.title}</span>
-                        <When iso={c.updatedAt ?? c.createdAt} />
-                      </button>
-                    </li>
-                  ))}
-                  {shownConvs.length === 0 && <li className="px-4 py-2 text-sm text-stone-500">No matching chats.</li>}
-                </ul>
-              </>
-            ) : (
-              <>
+              <div className="mt-2 min-h-0 flex-1 overflow-y-auto">
                 <h2 className={`mt-6 mb-2 px-4 ${heading}`}>Direct messages</h2>
                 <ul>
                   {shownThreads.map((t) => {
@@ -380,9 +266,9 @@ export default function Dashboard() {
                   })}
                   {shownThreads.length === 0 && <li className="px-4 py-2 text-sm text-stone-500">No matching people.</li>}
                 </ul>
-              </>
-            )}
-          </div>
+              </div>
+            </>
+          )}
         </aside>
 
         <section className={`${sel ? 'flex' : 'hidden lg:flex'} min-h-0 flex-col px-6 lg:px-0`}>{pane}</section>
