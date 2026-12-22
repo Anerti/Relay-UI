@@ -17,6 +17,14 @@ describe('parseInline', () => {
 
   it('leaves unsafe links as text', () => {
     expect(parseInline('[bad](javascript:alert(1))')).toEqual([{ type: 'text', value: '[bad](javascript:alert(1))' }])
+    expect(parseInline('[bad](//example.com)')).toEqual([{ type: 'text', value: '[bad](//example.com)' }])
+    expect(parseInline('[bad](/\\example.com)')).toEqual([{ type: 'text', value: '[bad](/\\example.com)' }])
+  })
+
+  it('keeps same-origin paths as links', () => {
+    expect(parseInline('[ok](/dashboard/ai)')).toEqual([
+      { type: 'link', href: '/dashboard/ai', children: [{ type: 'text', value: 'ok' }] },
+    ])
   })
 
   it('keeps underscores inside words', () => {

@@ -379,8 +379,7 @@ export default function StatueField({
         resize.observe(current)
         if (!load() && ready) relayout()
       } else if (ready) {
-        layout()
-        draw()
+        relayout()
       }
     }
 

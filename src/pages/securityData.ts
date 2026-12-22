@@ -52,12 +52,6 @@ export function verdict(hosts: Host[]) {
   return { title: 'All quiet', line: `${plural(trusted, 'trusted device')}, none banned.`, stats }
 }
 
-export function lastPage(meta?: S['Meta']) {
-  const total = meta?.total ?? 0
-  const size = Math.max(1, meta?.size ?? 20)
-  return Math.max(1, Math.ceil(total / size))
-}
-
 export function paged<T>(items: T[], page: number, size: number) {
   const pages = Math.max(1, Math.ceil(items.length / size))
   const current = Math.min(Math.max(1, Math.trunc(page) || 1), pages)

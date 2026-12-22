@@ -111,7 +111,6 @@ export default function AiConversation({ userId, conversationId, back, sidebarHi
             type="button"
             aria-label={sidebarHidden ? 'Show sidebar' : 'Hide sidebar'}
             title={sidebarHidden ? 'Show sidebar' : 'Hide sidebar'}
-            aria-pressed={sidebarHidden}
             onClick={onToggleSidebar}
             className={`hidden min-h-11 min-w-11 cursor-pointer place-items-center text-stone-400 transition-colors hover:text-gold lg:inline-grid ${focusRing}`}
           >

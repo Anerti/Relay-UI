@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addConversationReply, earlierConversationPage, orderConversationPages, requestedPage } from '../src/pages/aiData'
+import { addConversationReply, earlierConversationPage, orderConversationPages } from '../src/pages/aiData'
 
 const message = (id: string, createdAt: string) => ({
   id,
@@ -59,16 +59,5 @@ describe('addConversationReply', () => {
     expect(result.pages[0].data[1].content).toBe('Question')
     expect(result.pages.map((page) => page.meta.total)).toEqual([4, 4])
     expect(result.pageParams).toEqual([1, 2])
-  })
-})
-
-describe('requestedPage', () => {
-  it('accepts only finite page numbers and prevents pagination overflow', () => {
-    expect(requestedPage('3')).toBe(3)
-    expect(requestedPage('4.9')).toBe(4)
-    expect(requestedPage('Infinity')).toBe(1)
-    expect(requestedPage('not-a-page')).toBe(1)
-    expect(requestedPage(null)).toBe(1)
-    expect(requestedPage('999999999999999999999')).toBe(Math.floor(2_147_483_647 / 20))
   })
 })

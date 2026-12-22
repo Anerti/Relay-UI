@@ -20,7 +20,8 @@ const ESCAPABLE = /[\\`*_{}[\]()#+\-.!>]/
 function safeHref(raw: string) {
   const url = raw.trim().replace(/^<|>$/g, '').split(/\s+/)[0]
   if (!url) return null
-  if (url.startsWith('/') || url.startsWith('#')) return url
+  if (url.startsWith('/')) return /^\/[\\/]/.test(url) ? null : url
+  if (url.startsWith('#')) return url
   try {
     const parsed = new URL(url)
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'mailto:') return url

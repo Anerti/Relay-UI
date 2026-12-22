@@ -8,27 +8,34 @@ export type Line = { id: string; mine: boolean; ai: boolean; content: string; at
 
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' })
 
-function CopyButton({ label, text }: { label: string; text: string }) {
-  const [copied, setCopied] = useState(false)
+function CopyButton({ label, text }: { label: string; text: string | (() => string) }) {
+  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
 
   useEffect(() => {
-    if (!copied) return
-    const timer = setTimeout(() => setCopied(false), 1600)
+    if (status === 'idle') return
+    const timer = setTimeout(() => setStatus('idle'), 1600)
     return () => clearTimeout(timer)
-  }, [copied])
+  }, [status])
+
+  const copy = () => {
+    const value = typeof text === 'function' ? text() : text
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText(value))
+      .then(
+        () => setStatus('copied'),
+        () => setStatus('failed'),
+      )
+  }
 
   return (
     <button
       type="button"
-      onClick={() => {
-        void navigator.clipboard?.writeText(text).then(
-          () => setCopied(true),
-          () => setCopied(false),
-        )
-      }}
-      className={`cursor-pointer text-stone-500 transition-colors hover:text-gold ${focusRing}`}
+      onClick={copy}
+      className={`cursor-pointer transition-colors hover:text-gold ${status === 'failed' ? 'text-red-300' : 'text-stone-500'} ${focusRing}`}
     >
-      {copied ? 'Copied' : label}
+      <span aria-live="polite">
+        {status === 'copied' ? 'Copied' : status === 'failed' ? 'Copy failed' : label}
+      </span>
     </button>
   )
 }
@@ -121,7 +128,7 @@ export default function Thread({ lines, writing = false, top, label = 'Messages'
                 </time>
                 {line.ai && (
                   <span className="flex items-center gap-2 text-sm">
-                    <CopyButton label="Copy response" text={markdownToText(line.content)} />
+                    <CopyButton label="Copy response" text={() => markdownToText(line.content)} />
                     <CopyButton label="Copy Markdown" text={line.content} />
                   </span>
                 )}

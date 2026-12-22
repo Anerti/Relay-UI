@@ -38,10 +38,3 @@ export function addConversationReply(current: Transcript | undefined, content: s
     })),
   }
 }
-
-export function requestedPage(value: string | null, size = 20) {
-  const numeric = Number(value)
-  if (!Number.isFinite(numeric)) return 1
-  const page = Math.max(1, Math.trunc(numeric) || 1)
-  return Math.min(page, Math.floor(2_147_483_647 / size))
-}

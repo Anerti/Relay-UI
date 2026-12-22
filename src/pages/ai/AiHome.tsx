@@ -29,7 +29,7 @@ export default function AiHome({ userId, isNew, back, slot }: Props) {
         conversationMessagesKey(userId, reply.conversationId),
         addConversationReply(undefined, content, reply, sentAt),
       )
-      navigate(`/dashboard/ai/${reply.conversationId}`)
+      navigate(`/dashboard/ai/${reply.conversationId}`, { replace: isNew })
     },
     onSettled: () => reconcileAiEffects(client, userId),
   })

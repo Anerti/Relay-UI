@@ -239,8 +239,8 @@ export function Composer({
         </button>
       </div>
       <p id={`${id}-hint`} className="sr-only">
-        <span className="max-sm:hidden">Press Enter to send, Shift+Enter for a new line.</span>
-        <span className="sm:hidden">Use Send to submit. Enter adds a new line.</span>
+        <span className="pointer-coarse:hidden">Press Enter to send, Shift+Enter for a new line.</span>
+        <span className="hidden pointer-coarse:inline">Use Send to submit. Enter adds a new line.</span>
       </p>
       <div id={`${id}-error`} className={`mx-auto w-full ${wide ? 'max-w-none' : 'max-w-3xl'}`}>
         <FormError message={error} compact />

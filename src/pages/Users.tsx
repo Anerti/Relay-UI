@@ -10,9 +10,9 @@ import FormError from '../components/FormError'
 import Laurel from '../components/Laurel'
 import Pager from '../components/Pager'
 import { plural } from './format'
+import { lastPage, requestedPage } from './paging'
 import { formatDate } from './profile/dates'
 import { validateSearch } from './searchRule'
-import { lastPage } from './securityData'
 import { Back } from './security/parts'
 
 const SEARCH_DELAY_MS = 300
@@ -231,7 +231,7 @@ function Directory({ userId }: { userId: string }) {
   const [params, setParams] = useSearchParams()
   const search = params.get('q') ?? ''
   const role: S['UserRole'] = params.get('role') === 'superuser' ? 'superuser' : 'guest'
-  const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
+  const page = requestedPage(params.get('page'), PAGE_SIZE)
   const [input, setInput] = useState(search)
   const [seen, setSeen] = useState(search)
   if (search !== seen) {

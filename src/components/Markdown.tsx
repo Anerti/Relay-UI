@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, useMemo } from 'react'
 import { parseInline, parseMarkdown, type Block, type Inline, type ListBlock } from '../pages/markdown'
 
 function InlineText({ tokens }: { tokens: Inline[] }) {
@@ -75,10 +75,10 @@ function List({ block }: { block: ListBlock }) {
   )
 }
 
-const HEADING = ['text-2xl', 'text-xl', 'text-lg', 'text-base', 'text-base', 'text-base']
+const TAGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const
+const HEADING = ['text-2xl', 'text-xl', 'text-lg', 'text-base', 'text-base', 'text-base'] as const
 
 function BlockView({ block }: { block: Block }) {
-
   switch (block.type) {
     case 'paragraph':
       return (
@@ -87,9 +87,10 @@ function BlockView({ block }: { block: Block }) {
         </p>
       )
     case 'heading': {
-      const Tag = (['h1', 'h2', 'h3', 'h4', 'h5', 'h6'][block.level - 1] ?? 'h6') as 'h1'
+      const index = Math.min(6, Math.max(1, block.level)) - 1
+      const Tag = TAGS[index]
       return (
-        <Tag className={`font-bold italic ${HEADING[block.level - 1] ?? 'text-base'}`}>
+        <Tag className={`font-bold italic ${HEADING[index]}`}>
           <InlineText tokens={parseInline(block.text)} />
         </Tag>
       )
@@ -114,9 +115,10 @@ function BlockView({ block }: { block: Block }) {
 }
 
 export default function Markdown({ source }: { source: string }) {
+  const blocks = useMemo(() => parseMarkdown(source), [source])
   return (
     <div className="space-y-2 leading-relaxed [overflow-wrap:anywhere]">
-      {parseMarkdown(source).map((block, index) => (
+      {blocks.map((block, index) => (
         <BlockView key={index} block={block} />
       ))}
     </div>

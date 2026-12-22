@@ -1,11 +1,13 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const fetchMock = vi.fn<(req: Request) => Promise<Response>>()
+let cachedConversation: typeof import('../src/api/conversations').cachedConversation
 let conversationAccountKey: typeof import('../src/api/conversations').conversationAccountKey
 let conversationDetailKey: typeof import('../src/api/conversations').conversationDetailKey
 let conversationKey: typeof import('../src/api/conversations').conversationKey
 let conversationListKey: typeof import('../src/api/conversations').conversationListKey
 let conversationMessagesKey: typeof import('../src/api/conversations').conversationMessagesKey
+let conversationQuery: typeof import('../src/api/conversations').conversationQuery
 let conversationsKey: typeof import('../src/api/conversations').conversationsKey
 let conversationsQuery: typeof import('../src/api/conversations').conversationsQuery
 let continueConversation: typeof import('../src/api/conversations').continueConversation
@@ -27,11 +29,13 @@ beforeAll(async () => {
     removeItem: (key: string) => stored.delete(key),
   })
   ;({
+    cachedConversation,
     conversationAccountKey,
     conversationDetailKey,
     conversationKey,
     conversationListKey,
     conversationMessagesKey,
+    conversationQuery,
     conversationsKey,
     conversationsQuery,
     continueConversation,
@@ -103,6 +107,28 @@ describe('query keys', () => {
     const [req] = fetchMock.mock.calls[0]
     expect(req.url).toBe('http://api.test/conversations?search=trip&page=2&size=10&userId=u1')
   })
+
+  it('builds a detail query that stays disabled without an account', async () => {
+    const { QueryClient } = await import('@tanstack/react-query')
+    const client = new QueryClient()
+    expect(conversationQuery(client, 'u1', 'c1').queryKey).toEqual(conversationDetailKey('u1', 'c1'))
+    expect(conversationQuery(client, 'u1', 'c1').enabled).toBe(true)
+    expect(conversationQuery(client, null, 'c1').enabled).toBe(false)
+  })
+})
+
+describe('cachedConversation', () => {
+  it('finds a conversation in the cached list pages', async () => {
+    const { QueryClient } = await import('@tanstack/react-query')
+    const client = new QueryClient()
+    client.setQueryData(conversationListKey('u1', { page: 2 }), {
+      data: [conversation],
+      meta: { page: 2, size: 10, total: 11 },
+    })
+    expect(cachedConversation(client, 'u1', 'c1')).toEqual(conversation)
+    expect(cachedConversation(client, 'u1', 'missing')).toBeUndefined()
+    expect(cachedConversation(client, 'u2', 'c1')).toBeUndefined()
+  })
 })
 
 describe('listConversations', () => {
@@ -145,6 +171,10 @@ describe('getConversation', () => {
     fetchMock.mockResolvedValue(json(200, { data: [conversation], meta: { page: 1, size: 100, total: 1 } }))
     await expect(getConversation('u1', 'missing')).resolves.toBeNull()
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('handles server, empty-body and network errors', async () => {
+    await errorCases(() => getConversation('u1', 'c1'), 'Could not load your conversations. Try again.')
   })
 })
 

@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import {
   conversationDetailKey,
@@ -13,9 +13,8 @@ import { actionButton } from '../../components/actionButton'
 import { focusRing, heading } from '../../components/DashShell'
 import FormError from '../../components/FormError'
 import Pager from '../../components/Pager'
-import { requestedPage } from '../aiData'
+import { lastPage, requestedPage } from '../paging'
 import { validateSearch } from '../searchRule'
-import { lastPage } from '../securityData'
 import DeleteDialog from './DeleteDialog'
 
 const SEARCH_DELAY_MS = 300
@@ -60,6 +59,8 @@ export default function AiList({ userId, selected }: { userId: string | null; se
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; title: string } | null>(null)
+  const renameTriggers = useRef(new Map<string, HTMLButtonElement>())
+  const previousRenaming = useRef<string | null>(null)
   if (search !== seen) {
     setSeen(search)
     if (search !== input.trim()) setInput(search)
@@ -70,6 +71,7 @@ export default function AiList({ userId, selected }: { userId: string | null; se
     placeholderData: keepPreviousData,
   })
   const pages = lastPage(conversations.data?.meta)
+  const aiHome = `/dashboard/ai${params.toString() ? `?${params}` : ''}`
   const rename = useMutation({
     mutationFn: ({ id, title }: { id: string; title: string }) => renameConversation(id, title),
     onSuccess: (updated, { id }) => {
@@ -85,9 +87,15 @@ export default function AiList({ userId, selected }: { userId: string | null; se
       client.removeQueries({ queryKey: conversationKey(userId, id) })
       client.invalidateQueries({ queryKey: conversationsKey(userId) })
       setConfirmDelete(null)
-      if (selected === id) navigate('/dashboard/ai')
+      if (selected === id) navigate(aiHome, { replace: true })
     },
   })
+
+  useEffect(() => {
+    const previous = previousRenaming.current
+    previousRenaming.current = renamingId
+    if (previous && !renamingId) renameTriggers.current.get(previous)?.focus()
+  }, [renamingId])
 
   useEffect(() => {
     for (const conversation of conversations.data?.data ?? []) {
@@ -261,6 +269,10 @@ export default function AiList({ userId, selected }: { userId: string | null; se
                       <div className="flex shrink-0 items-center pr-1">
                         <button
                           type="button"
+                          ref={(element) => {
+                            if (element) renameTriggers.current.set(conversation.id, element)
+                            else renameTriggers.current.delete(conversation.id)
+                          }}
                           aria-label={`Rename ${conversation.title}`}
                           title="Rename"
                           disabled={remove.isPending}
