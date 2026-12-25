@@ -27,18 +27,18 @@ const rowClass = (active: boolean) =>
     active ? 'border-gold bg-stone-900' : 'border-transparent hover:bg-stone-900/60'
   }`
 
-function StatuePage({ slot, children }: { slot: RefObject<HTMLDivElement | null>; children: ReactNode }) {
+function StatuePage({ slot, children, centered = false }: { slot: RefObject<HTMLDivElement | null>; children: ReactNode; centered?: boolean }) {
   const { pathname } = useLocation()
   const scroller = useRef<HTMLDivElement>(null)
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 })
   }, [pathname])
   return (
-    <main className="relative grid min-h-0 w-full flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] pb-8 lg:grid-cols-[minmax(0,1fr)_clamp(16rem,26vw,30rem)] lg:gap-12 lg:px-16">
-      <div ref={scroller} className="relative min-h-0 overflow-y-auto px-6 py-4 lg:pr-4 lg:pl-0">
+    <main className={`relative grid min-h-0 w-full flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] pb-8 ${centered ? '' : 'lg:grid-cols-[minmax(0,1fr)_clamp(16rem,26vw,30rem)] lg:gap-12 lg:px-16'}`}>
+      <div ref={scroller} className={`relative min-h-0 overflow-y-auto px-6 ${centered ? 'pb-4' : 'py-4 lg:pr-4 lg:pl-0'}`}>
         {children}
       </div>
-      <div aria-hidden ref={slot} className="hidden lg:block" />
+      {!centered && <div aria-hidden ref={slot} className="hidden lg:block" />}
     </main>
   )
 }
@@ -198,14 +198,16 @@ export default function Dashboard() {
   if (view === 'profile' && sub && !isProfileSection(sub)) return <Navigate to="/dashboard/profile" replace />
   if ((sub && view !== 'security' && view !== 'profile' && view !== 'users' && !isAi) || (id && view !== 'security') || (log && (view !== 'security' || sub !== 'activity')))
     return <Navigate to={`/dashboard/${view ?? ''}`} replace />
-  if (view && !isAi)
+  if (view && !isAi) {
+    const centered = view === 'users'
     return (
-      <DashShell statueSlot={slot} statueKey="page" flagged={banned}>
-        <StatuePage slot={slot}>
+      <DashShell statueSlot={slot} statueKey="page" flagged={banned} statue={!centered}>
+        <StatuePage slot={slot} centered={centered}>
           {view === 'security' ? <Security sub={sub} id={id} log={log} /> : view === 'users' ? <Users userId={userId} selected={sub} /> : <Profile />}
         </StatuePage>
       </DashShell>
     )
+  }
 
   return (
     <DashShell statueSlot={slot} statueKey={sel ? 'thread' : `${view ?? 'messages'}-home`} flagged={banned}>
