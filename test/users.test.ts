@@ -99,6 +99,11 @@ describe('getUser', () => {
     await expect(getUser('u1')).rejects.toThrow('Could not load your profile. Try again.')
   })
 
+  it('uses the caller fallback for an empty body', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 502, headers: { 'Content-Length': '0' } }))
+    await expect(getUser('u1', 'Could not load this citizen. Try again.')).rejects.toThrow('Could not load this citizen. Try again.')
+  })
+
   it('reports a network failure', async () => {
     fetchMock.mockImplementationOnce(async () => {
       throw new TypeError('fetch failed')
@@ -181,31 +186,101 @@ describe('deleteAccount', () => {
   })
 })
 
+describe('usersQuery', () => {
+  it('derives the next page from the last page meta', async () => {
+    const { usersQuery } = await import('../src/api/users')
+    const query = usersQuery('me', { role: 'guest', size: 10 })
+    const page = (page: number, total: number) => ({ data: [], meta: { page, size: 10, total } })
+    expect(query.getNextPageParam(page(1, 25))).toBe(2)
+    expect(query.getNextPageParam(page(3, 25))).toBeUndefined()
+    expect(query.getNextPageParam(page(1, 0))).toBeUndefined()
+  })
+
+  it('requests the filtered page from the API', async () => {
+    const { usersQuery } = await import('../src/api/users')
+    const query = usersQuery('me', { role: 'superuser', search: 'ada', size: 5 })
+    fetchMock.mockResolvedValue(json(200, { data: [user], meta: { page: 3, size: 5, total: 20 } }))
+    await query.queryFn({ pageParam: 3 })
+    const url = new URL(fetchMock.mock.calls[0][0].url)
+    expect(url.searchParams.get('role')).toBe('superuser')
+    expect(url.searchParams.get('search')).toBe('ada')
+    expect(url.searchParams.get('order')).toBe('desc')
+    expect(url.searchParams.get('page')).toBe('3')
+    expect(url.searchParams.get('size')).toBe('5')
+  })
+
+  it('defaults to ten per page and omits an empty search', async () => {
+    const { USERS_PAGE_SIZE, usersQuery } = await import('../src/api/users')
+    const query = usersQuery('me', { role: 'guest', search: '' })
+    fetchMock.mockResolvedValue(json(200, { data: [], meta: { page: 1, size: 10, total: 0 } }))
+    await query.queryFn({ pageParam: 1 })
+    const url = new URL(fetchMock.mock.calls[0][0].url)
+    expect(url.searchParams.has('search')).toBe(false)
+    expect(url.searchParams.get('size')).toBe(String(USERS_PAGE_SIZE))
+  })
+
+  it('includes the page size in the cache key', async () => {
+    const { usersKey } = await import('../src/api/users')
+    expect(usersKey('me', { role: 'guest', size: 5 })).not.toEqual(usersKey('me', { role: 'guest', size: 10 }))
+  })
+})
+
+describe('usersTotalQuery', () => {
+  it('selects the total from a single-row listing', async () => {
+    const { usersTotalQuery } = await import('../src/api/users')
+    const query = usersTotalQuery('me', 'superuser')
+    fetchMock.mockResolvedValue(json(200, { data: [], meta: { page: 1, size: 1, total: 7 } }))
+    const page = await query.queryFn()
+    expect(query.select(page)).toBe(7)
+    const url = new URL(fetchMock.mock.calls[0][0].url)
+    expect(url.searchParams.get('role')).toBe('superuser')
+    expect(url.searchParams.get('size')).toBe('1')
+    expect(url.searchParams.get('order')).toBe('desc')
+  })
+})
+
 describe('cachedUser', () => {
   it('finds a user in a cached detail or list page, else nothing', async () => {
     const { QueryClient } = await import('@tanstack/react-query')
-    const { cachedUser, usersKey } = await import('../src/api/users')
+    const { cachedUser, usersKey, userKey } = await import('../src/api/users')
     const client = new QueryClient()
     const other = { ...user, id: 'u2' }
-    client.setQueryData(usersKey('me', { page: 2 }), { data: [user], meta: { page: 2, size: 10, total: 11 } })
-    client.setQueryData(['user', 'u2'], other)
-    client.setQueryData(usersKey('someone-else'), { data: [{ ...user, id: 'u3' }], meta: { page: 1, size: 10, total: 1 } })
+    client.setQueryData(usersKey('me', { role: 'guest' }), { pages: [{ data: [user], meta: { page: 1, size: 10, total: 11 } }], pageParams: [1] })
+    client.setQueryData(userKey('me', 'u2'), other)
+    client.setQueryData(userKey('someone-else', 'u4'), { ...user, id: 'u4' })
+    client.setQueryData(usersKey('someone-else', { role: 'guest' }), { pages: [{ data: [{ ...user, id: 'u3' }], meta: { page: 1, size: 10, total: 1 } }], pageParams: [1] })
     expect(cachedUser(client, 'me', 'u1')).toEqual(user)
     expect(cachedUser(client, 'me', 'u2')).toEqual(other)
     expect(cachedUser(client, 'me', 'u3')).toBeUndefined()
+    expect(cachedUser(client, 'me', 'u4')).toBeUndefined()
   })
 })
 
 describe('cachedNeighbours', () => {
-  it('returns the users before and after one on the newest cached page that holds it', async () => {
+  it('returns the users before and after one on the newest cached list that holds it', async () => {
     const { QueryClient } = await import('@tanstack/react-query')
     const { cachedNeighbours, usersKey } = await import('../src/api/users')
     const client = new QueryClient()
     const [a, b, c] = ['u1', 'u2', 'u3'].map((id) => ({ ...user, id }))
-    client.setQueryData(usersKey('me', { page: 1 }), { data: [a, b, c], meta: { page: 1, size: 10, total: 3 } })
+    client.setQueryData(usersKey('me', { role: 'guest' }), { pages: [{ data: [a, b, c], meta: { page: 1, size: 10, total: 3 } }], pageParams: [1] })
     expect(cachedNeighbours(client, 'me', 'u2')).toEqual({ prev: a, next: c })
     expect(cachedNeighbours(client, 'me', 'u1')).toEqual({ prev: undefined, next: b })
     expect(cachedNeighbours(client, 'me', 'u9')).toEqual({})
     expect(cachedNeighbours(client, 'other', 'u2')).toEqual({})
+  })
+
+  it('spans loaded pages when finding neighbours', async () => {
+    const { QueryClient } = await import('@tanstack/react-query')
+    const { cachedNeighbours, usersKey } = await import('../src/api/users')
+    const client = new QueryClient()
+    const [a, b, c, d] = ['u1', 'u2', 'u3', 'u4'].map((id) => ({ ...user, id }))
+    client.setQueryData(usersKey('me', { role: 'guest' }), {
+      pages: [
+        { data: [a, b], meta: { page: 1, size: 2, total: 4 } },
+        { data: [c, d], meta: { page: 2, size: 2, total: 4 } },
+      ],
+      pageParams: [1, 2],
+    })
+    expect(cachedNeighbours(client, 'me', 'u2')).toEqual({ prev: a, next: c })
   })
 })

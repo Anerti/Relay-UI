@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useBeforeUnload, useBlocker, useParams } from 'react-router'
 import { currentUserId } from '../api/client'
-import { getUser } from '../api/users'
+import { getUser, userKey } from '../api/users'
 import { focusRing, heading } from '../components/DashShell'
 import FormError from '../components/FormError'
 import { isProfileSection, PROFILE_SECTIONS, profilePath, type ProfileSection } from './profileSections'
@@ -19,7 +19,7 @@ export default function Profile() {
   const { sub } = useParams()
   const userId = currentUserId()
   const query = useQuery({
-    queryKey: ['user', userId],
+    queryKey: userKey(userId, userId),
     queryFn: () => getUser(userId!),
     enabled: !!userId,
   })

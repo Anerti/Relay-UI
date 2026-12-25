@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentOf, ago, dayLabel, initials, plural, splitEvent, stamp } from '../src/pages/format'
+import { agentOf, ago, dayLabel, fullName, initials, plural, splitEvent, stamp } from '../src/pages/format'
 
 const NOW = Date.parse('2026-12-09T12:00:00Z')
 const before = (s: number) => new Date(NOW - s * 1000).toISOString()
@@ -77,5 +77,11 @@ describe('plural', () => {
     expect(plural(0, 'host')).toBe('0 hosts')
     expect(plural(1, 'trusted device')).toBe('1 trusted device')
     expect(plural(2, 'host')).toBe('2 hosts')
+  })
+})
+
+describe('fullName', () => {
+  it('joins the first and last name', () => {
+    expect(fullName({ firstName: 'Jane', lastName: 'Doe' })).toBe('Jane Doe')
   })
 })

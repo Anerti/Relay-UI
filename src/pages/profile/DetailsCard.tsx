@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { updateUser } from '../../api/users'
+import { updateUser, userKey } from '../../api/users'
 import Field from '../../components/Field'
 import FormError from '../../components/FormError'
 import { validateIdentity } from '../registerRules'
@@ -22,7 +22,7 @@ export default function DetailsCard({ user, onDirtyChange }: { user: ProfileUser
   const update = useMutation({
     mutationFn: () => updateUser(user.id, form),
     onSuccess: (updated) => {
-      queryClient.setQueryData(['user', user.id], updated)
+      queryClient.setQueryData(userKey(user.id, user.id), updated)
       setForm({ username: updated.username, firstName: updated.firstName, lastName: updated.lastName })
       setSaved(true)
     },

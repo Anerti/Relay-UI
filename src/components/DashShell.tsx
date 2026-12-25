@@ -69,13 +69,13 @@ type ShellProps = {
   statueSlot?: RefObject<HTMLElement | null>
   statueKey?: string
   flagged?: number
+  statue?: boolean
 }
 
-export default function DashShell({ children, statueSlot, statueKey, flagged = 0 }: ShellProps) {
-
+export default function DashShell({ children, statueSlot, statueKey, flagged = 0, statue = true }: ShellProps) {
   return (
     <div className="relative isolate flex h-svh flex-col overflow-hidden bg-stone-950 font-serif text-stone-100">
-      <StatueField key={statueKey} slot={statueSlot} poses={POSES} />
+      {statue && <StatueField key={statueKey} slot={statueSlot} poses={POSES} />}
       <GreekBorder />
       <header className="relative flex w-full items-center justify-between gap-4 px-6 pt-10 pb-4 lg:px-16">
         <Link to="/" className={`font-title text-2xl tracking-[0.2em] transition-colors hover:text-gold ${focusRing}`}>

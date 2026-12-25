@@ -65,3 +65,5 @@ export function initials(name: string) {
 }
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+export const fullName = (user: { firstName: string; lastName: string }) => `${user.firstName} ${user.lastName}`
