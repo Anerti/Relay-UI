@@ -87,9 +87,14 @@ export default function UserDetail({ id, me }: { id: string; me: string }) {
   const cached = cachedUser(client, me, id)
   const { prev, next } = cachedNeighbours(client, me, id)
   const allowed = !cached || id === me || (currentUserRole() === 'superuser' && cached.role === 'guest')
-  const fetched = useQuery({ queryKey: userKey(id), queryFn: () => getUser(id), enabled: allowed })
-  const user = fetched.data ?? cached
-  const email = fetched.data?.email
+  const fetched = useQuery({
+    queryKey: userKey(me, id),
+    queryFn: () => getUser(id, 'Could not load this citizen. Try again.'),
+    enabled: allowed,
+  })
+  const detail = allowed ? fetched.data : undefined
+  const user = detail ?? cached
+  const email = detail?.email
 
   if (!user)
     return (
@@ -140,7 +145,7 @@ export default function UserDetail({ id, me }: { id: string; me: string }) {
               <strong className="font-normal text-stone-100">{formatDate(user.createdAt)}</strong>, {standing}.
             </p>
           </div>
-          <div className="max-md:col-span-2 max-md:justify-self-start">{id !== me && <MessageAction user={user} hero />}</div>
+          <div className="max-md:col-span-2 max-md:justify-self-start">{id !== me && user.userStatus === 'active' && <MessageAction user={user} hero />}</div>
         </header>
 
         <dl className="grid grid-cols-2 border-t border-gold/30 border-b border-stone-800 md:grid-cols-4">
@@ -160,10 +165,17 @@ export default function UserDetail({ id, me }: { id: string; me: string }) {
                 <a href={`mailto:${email}`} className={`text-stone-200 break-all underline decoration-stone-600 underline-offset-4 transition-colors hover:text-gold hover:decoration-gold ${focusRing}`}>
                   {email}
                 </a>
-              ) : allowed && !fetched.isError ? (
+              ) : allowed && fetched.isError ? (
+                <div>
+                  <p role="alert" className="text-sm text-red-300">{fetched.error.message}</p>
+                  <button type="button" onClick={() => fetched.refetch()} className={`mt-2 ${actionButton}`}>
+                    Try again
+                  </button>
+                </div>
+              ) : allowed && fetched.isPending ? (
                 <span className="text-stone-600 italic">…</span>
               ) : (
-                <p className="text-stone-500 italic">Hidden — only visible to the citizen or a superuser.</p>
+                <p className="text-stone-500 italic">Hidden — only visible to the citizen, or to a superuser for a guest.</p>
               )}
             </div>
           </section>

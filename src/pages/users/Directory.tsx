@@ -47,6 +47,7 @@ export default function Directory({ userId }: { userId: string }) {
   const [seen, setSeen] = useState(search)
   const searchRef = useRef<HTMLInputElement>(null)
   const sentinelRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   if (search !== seen) {
     setSeen(search)
     if (search !== input.trim()) setInput(search)
@@ -84,13 +85,18 @@ export default function Directory({ userId }: { userId: string }) {
   }, [])
 
   useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 })
+  }, [role, search])
+
+  useEffect(() => {
     const sentinel = sentinelRef.current
-    if (!sentinel || !hasNextPage || isFetchingNextPage || isFetchNextPageError) return
+    const root = listRef.current
+    if (!sentinel || !root || !hasNextPage || isFetchingNextPage || isFetchNextPageError) return
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) void fetchNextPage()
       },
-      { rootMargin: '0px 0px 320px 0px' },
+      { root, rootMargin: '0px 0px 320px 0px' },
     )
     observer.observe(sentinel)
     return () => observer.disconnect()
@@ -109,8 +115,8 @@ export default function Directory({ userId }: { userId: string }) {
   const showingList = !users.isPending && !failed && allUsers.length > 0
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[74rem] flex-col">
-      <div className="sticky top-0 z-20 flex flex-col gap-4 bg-stone-950 pt-4 pb-3">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-[74rem] flex-col">
+      <div className="flex shrink-0 flex-col gap-4 pt-4 pb-3">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className={overline}>Citizens of Relay</p>
@@ -194,70 +200,78 @@ export default function Directory({ userId }: { userId: string }) {
       </div>
 
       {users.isPending ? (
-        <Skeleton />
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <Skeleton />
+        </div>
       ) : failed ? (
-        <div className="max-w-xl border border-red-400/25 bg-stone-950/60 p-5">
-          <FormError message={users.error.message} compact focus />
-          <button type="button" onClick={() => users.refetch()} className={`mt-3 ${actionButton}`}>
-            Try again
-          </button>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="max-w-xl border border-red-400/25 bg-stone-950/60 p-5">
+            <FormError message={users.error.message} compact focus />
+            <button type="button" onClick={() => users.refetch()} className={`mt-3 ${actionButton}`}>
+              Try again
+            </button>
+          </div>
         </div>
       ) : allUsers.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 border-t border-stone-800 py-10">
-          <p className="text-lg text-stone-400 italic">
-            {search ? `No ${noun}s match “${search}”.` : `No ${noun}s on Relay yet.`}
-          </p>
-          {search && (
-            <button type="button" onClick={clear} className={actionButton}>
-              Clear search
-            </button>
-          )}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="flex flex-col items-start gap-3 border-t border-stone-800 py-10">
+            <p className="text-lg text-stone-400 italic">
+              {search ? `No ${noun}s match “${search}”.` : `No ${noun}s on Relay yet.`}
+            </p>
+            {search && (
+              <button type="button" onClick={clear} className={actionButton}>
+                Clear search
+              </button>
+            )}
+          </div>
         </div>
       ) : (
-        <div aria-busy={users.isPlaceholderData || isFetchingNextPage} className={`flex flex-1 flex-col transition-opacity ${users.isPlaceholderData ? 'opacity-50' : ''}`}>
-          <ul>
-            {allUsers.map((user) => {
-              const name = fullName(user)
-              const me = user.id === userId
-              const muted = user.userStatus !== 'active'
-              return (
-                <li key={user.id} className={personRow}>
-                  <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-0.5 bg-gold opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" />
-                  <div className={`row-span-2 flex min-w-0 items-center gap-3 md:row-span-1 ${muted ? 'opacity-70' : ''}`}>
-                    <Avatar name={name} size="md" />
-                    <span className="min-w-0">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <Link
-                          to={`${BASE}/${user.id}`}
-                          title={name}
-                          className={`block min-w-0 truncate text-lg leading-tight font-bold italic transition-colors after:absolute after:inset-0 group-hover:text-gold ${focusRing}`}
-                        >
-                          {name}
-                        </Link>
-                        {me && <span className="shrink-0 text-sm text-gold italic">you</span>}
-                        <RoleMark role={user.role} />
+        <div aria-busy={users.isPlaceholderData || isFetchingNextPage} className={`flex min-h-0 flex-1 flex-col transition-opacity ${users.isPlaceholderData ? 'opacity-50' : ''}`}>
+          <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
+            <ul>
+              {allUsers.map((user) => {
+                const name = fullName(user)
+                const me = user.id === userId
+                const muted = user.userStatus !== 'active'
+                return (
+                  <li key={user.id} className={personRow}>
+                    <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-0.5 bg-gold opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" />
+                    <div className={`row-span-2 flex min-w-0 items-center gap-3 md:row-span-1 ${muted ? 'opacity-70' : ''}`}>
+                      <Avatar name={name} size="md" />
+                      <span className="min-w-0">
+                        <span className="flex min-w-0 items-center gap-2">
+                          <Link
+                            to={`${BASE}/${user.id}`}
+                            title={name}
+                            className={`block min-w-0 truncate text-lg leading-tight font-bold italic transition-colors after:absolute after:inset-0 group-hover:text-gold ${focusRing}`}
+                          >
+                            {name}
+                          </Link>
+                          {me && <span className="shrink-0 text-sm text-gold italic">you</span>}
+                          <RoleMark role={user.role} />
+                        </span>
+                        <span className="block truncate text-sm text-stone-500">@{user.username}</span>
                       </span>
-                      <span className="block truncate text-sm text-stone-500">@{user.username}</span>
-                    </span>
-                  </div>
-                  <div className="justify-self-end md:justify-self-auto">
-                    <StatusBadge status={user.userStatus} />
-                  </div>
-                  <time dateTime={user.createdAt} className="hidden text-sm whitespace-nowrap text-stone-400 md:block">
-                    {ago(user.createdAt)}
-                  </time>
-                  <div className="flex items-center justify-end gap-2">
-                    {!me && user.userStatus === 'active' && <MessageAction user={user} />}
-                    <span aria-hidden className="hidden text-stone-500 transition-all group-hover:translate-x-0.5 group-hover:text-gold md:inline">
-                      →
-                    </span>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-          {hasNextPage && <div ref={sentinelRef} aria-hidden className="h-px shrink-0" />}
-          <footer className="mt-auto flex flex-wrap items-center justify-between gap-x-4 border-t border-stone-800 px-3 py-3 text-sm text-stone-500">
+                    </div>
+                    <div className="justify-self-end md:justify-self-auto">
+                      <StatusBadge status={user.userStatus} />
+                    </div>
+                    <time dateTime={user.createdAt} className="hidden text-sm whitespace-nowrap text-stone-400 md:block">
+                      {ago(user.createdAt)}
+                    </time>
+                    <div className="flex items-center justify-end gap-2">
+                      {!me && user.userStatus === 'active' && <MessageAction user={user} />}
+                      <span aria-hidden className="hidden text-stone-500 transition-all group-hover:translate-x-0.5 group-hover:text-gold md:inline">
+                        →
+                      </span>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+            {hasNextPage && <div ref={sentinelRef} aria-hidden className="h-px shrink-0" />}
+          </div>
+          <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 border-t border-stone-800 px-3 py-3 text-sm text-stone-500">
             <span className="tabular-nums">{range}</span>
             <div className="flex min-h-8 flex-wrap items-center justify-end gap-3">
               {isFetchNextPageError && (

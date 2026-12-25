@@ -13,7 +13,7 @@ export const USERS_PAGE_SIZE = 10
 
 export type UsersFilter = { role: UserRole; search?: string; size?: number }
 
-export const userKey = (userId: string | null) => ['user', userId] as const
+export const userKey = (viewerId: string | null, id: string | null) => ['user', viewerId, id] as const
 
 export const usersKey = (userId: string | null, filter: UsersFilter) =>
   ['users', userId, filter.role, filter.search ?? '', 'desc', filter.size ?? USERS_PAGE_SIZE] as const
@@ -54,7 +54,7 @@ const cachedLists = (client: QueryClient, userId: string | null): UserListItem[]
     .map((query) => (isUserPages(query.state.data) ? query.state.data.pages.flatMap((page) => page.data) : []))
 
 export const cachedUser = (client: QueryClient, userId: string | null, id: string): UserListItem | undefined =>
-  client.getQueryData<User>(userKey(id)) ?? cachedLists(client, userId).flat().find((user) => user.id === id)
+  client.getQueryData<User>(userKey(userId, id)) ?? cachedLists(client, userId).flat().find((user) => user.id === id)
 
 export function cachedNeighbours(client: QueryClient, userId: string | null, id: string) {
   const list = cachedLists(client, userId).find((users) => users.some((user) => user.id === id))
@@ -75,9 +75,9 @@ const normalized = (body: components['schemas']['UpdateUserInput']) => ({
   lastName: body.lastName?.trim(),
 })
 
-export async function getUser(userId: string) {
+export async function getUser(userId: string, fallback = 'Could not load your profile. Try again.') {
   const { data, error, response } = await api.GET('/users/{userId}', { params: { path: { userId } } }).catch(unreachable)
-  if (!response.ok || !data) throw new Error(error?.message || 'Could not load your profile. Try again.')
+  if (!response.ok || !data) throw new Error(error?.message || fallback)
   return data
 }
 

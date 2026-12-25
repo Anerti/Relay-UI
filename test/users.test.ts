@@ -99,6 +99,11 @@ describe('getUser', () => {
     await expect(getUser('u1')).rejects.toThrow('Could not load your profile. Try again.')
   })
 
+  it('uses the caller fallback for an empty body', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 502, headers: { 'Content-Length': '0' } }))
+    await expect(getUser('u1', 'Could not load this citizen. Try again.')).rejects.toThrow('Could not load this citizen. Try again.')
+  })
+
   it('reports a network failure', async () => {
     fetchMock.mockImplementationOnce(async () => {
       throw new TypeError('fetch failed')
@@ -241,11 +246,13 @@ describe('cachedUser', () => {
     const client = new QueryClient()
     const other = { ...user, id: 'u2' }
     client.setQueryData(usersKey('me', { role: 'guest' }), { pages: [{ data: [user], meta: { page: 1, size: 10, total: 11 } }], pageParams: [1] })
-    client.setQueryData(userKey('u2'), other)
+    client.setQueryData(userKey('me', 'u2'), other)
+    client.setQueryData(userKey('someone-else', 'u4'), { ...user, id: 'u4' })
     client.setQueryData(usersKey('someone-else', { role: 'guest' }), { pages: [{ data: [{ ...user, id: 'u3' }], meta: { page: 1, size: 10, total: 1 } }], pageParams: [1] })
     expect(cachedUser(client, 'me', 'u1')).toEqual(user)
     expect(cachedUser(client, 'me', 'u2')).toEqual(other)
     expect(cachedUser(client, 'me', 'u3')).toBeUndefined()
+    expect(cachedUser(client, 'me', 'u4')).toBeUndefined()
   })
 })
 

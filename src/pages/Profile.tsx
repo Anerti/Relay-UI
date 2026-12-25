@@ -19,7 +19,7 @@ export default function Profile() {
   const { sub } = useParams()
   const userId = currentUserId()
   const query = useQuery({
-    queryKey: userKey(userId),
+    queryKey: userKey(userId, userId),
     queryFn: () => getUser(userId!),
     enabled: !!userId,
   })
