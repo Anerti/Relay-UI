@@ -58,6 +58,46 @@ input[type="password"] {
   transition: opacity 0.4s;
 }
 
+@property --beam-x {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: -170px;
+}
+
+.meander-beam {
+  filter: brightness(1.5) drop-shadow(0 0 3px #b8902e);
+  mask-image: linear-gradient(
+    90deg,
+    transparent calc(var(--beam-x) - 170px),
+    #000 var(--beam-x),
+    transparent calc(var(--beam-x) + 170px)
+  );
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.meander-beam-on {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .meander-beam {
+    animation: beam-sweep 1.6s linear infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meander-beam-on {
+    mask-image: none;
+    opacity: 0.5;
+  }
+}
+@keyframes beam-sweep {
+  from {
+    --beam-x: -170px;
+  }
+  to {
+    --beam-x: calc(100% + 170px);
+  }
+}
+
 .laurel {
   transform-origin: 50% 100%;
   transition: translate 0.3s, rotate 0.3s, filter 0.3s;
